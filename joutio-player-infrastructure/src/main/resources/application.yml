@@ -1,0 +1,28 @@
+spring:
+  config:
+    import: optional:classpath:joutio-defaults.yml
+  application:
+    name: joutio-player
+  profiles:
+    default: local
+
+  flyway:
+    locations: classpath:db/migration/player
+
+  jpa:
+    hibernate:
+      ddl-auto: validate
+    open-in-view: false
+
+microservice:
+  swagger:
+    description: Joutio Player - profile, settings, presence, follows and blocks
+  websocket:
+    # La présence est pilotée par les sessions STOMP du BFF (seule surface temps réel).
+    enabled: false
+
+app:
+  seed-data:
+    enabled: true
+
+
