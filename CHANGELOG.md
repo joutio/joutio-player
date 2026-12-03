@@ -1,3 +1,9 @@
+## [0.0.2](https://github.com/joutio/joutio-player/compare/v0.0.1...v0.0.2) (2026-12-03)
+
+### Bug Fixes
+
+* **deps:** bump joutio-parent to 0.0.2 ([d57981c](https://github.com/joutio/joutio-player/commit/d57981c1d79eb579377217dad61effd3b6f4eb11))
+
 ## [0.0.1](https://github.com/joutio/joutio-player/compare/v0.0.0...v0.0.1) (2026-12-02)
 
 ### Bug Fixes
