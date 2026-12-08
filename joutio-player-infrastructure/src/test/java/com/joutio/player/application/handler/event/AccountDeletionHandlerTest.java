@@ -74,7 +74,7 @@ class AccountDeletionHandlerTest {
         CommandGateway commands = mock(CommandGateway.class);
 
         new AccountDeletionHandler(recording, erasure, commands)
-                .on(new UserAccountDeletedEvent("u1", "d1", Instant.now()));
+                .on(new UserAccountDeletedEvent("u1", "d1", Instant.now(), null));
 
         List<String> userTables = jdbc.queryForList("""
                 SELECT table_name FROM information_schema.columns
