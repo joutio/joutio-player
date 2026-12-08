@@ -1,3 +1,9 @@
+## [0.1.1](https://github.com/joutio/joutio-player/compare/v0.1.0...v0.1.1) (2026-12-08)
+
+### Bug Fixes
+
+* **deps:** pin the published domain contracts ([a5dce9a](https://github.com/joutio/joutio-player/commit/a5dce9aec76cd57df237639cda47072419a7b994))
+
 ## [0.1.0](https://github.com/joutio/joutio-player/compare/v0.0.3...v0.1.0) (2026-12-08)
 
 ### ⚠ BREAKING CHANGES
