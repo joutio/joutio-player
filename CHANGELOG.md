@@ -1,3 +1,9 @@
+## [0.1.2](https://github.com/joutio/joutio-player/compare/v0.1.1...v0.1.2) (2026-12-08)
+
+### Bug Fixes
+
+* **presence:** publish the offline event inside a transaction ([8ae7b5f](https://github.com/joutio/joutio-player/commit/8ae7b5f8d6238da96eb38ab9be76a96a6e2bebee))
+
 ## [0.1.1](https://github.com/joutio/joutio-player/compare/v0.1.0...v0.1.1) (2026-12-08)
 
 ### Bug Fixes
