@@ -44,7 +44,7 @@ le record de l'événement est celui que sert la requête.
 - **Présence** (hors event store, ressource seule) : le BFF traduit les sessions STOMP en commandes
   (`PresenceCommand`) ; bail de 30 s renouvelé par lot, purge des sessions d'une instance au démarrage, fermeture de la
   dernière session → `offline_deadline_at` à +15 s, `PresenceOfflineSweeper` (5 s, `UPDATE` conditionnel) confirme et
-  publie `PlayerWentOfflineEvent` (forfait chez game, salles chez matchmaking). `IN_GAME` vient des parties humaines en
+  publie `PlayerWentOfflineEvent` dans la même transaction (forfait chez game, salles chez matchmaking). `IN_GAME` vient des parties humaines en
   cours (`PresenceGameHandler` sur la création et la fin d'une partie).
 
 ## Read models et ressources
