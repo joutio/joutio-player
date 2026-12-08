@@ -10,7 +10,7 @@ import lombok.Setter;
 
 import java.time.Instant;
 
-/** Projection JPA d'un suivi actif. */
+/** Read model d'un suivi ({@code PlayerFollow}), gardé après « ne plus suivre ». */
 @Getter
 @Setter
 @Entity
@@ -26,6 +26,12 @@ public class PlayerFollowEntity {
     @Column(name = "followed_id", length = 255, nullable = false)
     private String followedId;
 
-    @Column(name = "followed_at", nullable = false)
-    private Instant followedAt;
+    @Column(name = "followed", nullable = false)
+    private boolean followed;
+
+    @Column(name = "changed_at", nullable = false)
+    private Instant changedAt;
+
+    @Column(name = "version", nullable = false)
+    private long version;
 }

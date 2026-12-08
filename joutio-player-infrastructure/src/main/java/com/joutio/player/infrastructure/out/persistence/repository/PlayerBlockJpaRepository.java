@@ -10,12 +10,12 @@ import java.util.List;
 
 public interface PlayerBlockJpaRepository extends JpaRepository<PlayerBlockEntity, PlayerBlockKey> {
 
-    List<PlayerBlockEntity> findByBlockerIdOrderByBlockedAtDesc(String blockerId);
+    List<PlayerBlockEntity> findByBlockerIdAndBlockedTrueOrderByChangedAtDesc(String blockerId);
 
     @Query("""
             select case when b.blockerId = :userId then b.blockedId else b.blockerId end
             from PlayerBlockEntity b
-            where b.blockerId = :userId or b.blockedId = :userId
+            where b.blocked = true and (b.blockerId = :userId or b.blockedId = :userId)
             """)
     List<String> findRelations(@Param("userId") String userId);
 }

@@ -27,7 +27,7 @@ class PlayerSettingsAggregateTest {
         fixture.givenNoPriorActivity()
                 .when(edit(PlayerSettingsPatch.language(Language.EN)))
                 .expectEventsMatching(only(PlayerSettingsChangedEvent.class, event -> event.settings().equals(
-                        new PlayerSettings(Language.EN, List.of(), true, null))));
+                        new PlayerSettings("user-1", Language.EN, List.of(), true, null, 0))));
     }
 
     @Test
@@ -64,12 +64,12 @@ class PlayerSettingsAggregateTest {
 
     @Test
     void onboarding_completesOnce_andKeepsTheOtherSettings() {
-        PlayerSettings english = new PlayerSettings(Language.EN, List.of("HISTORY"), false, null);
+        PlayerSettings english = new PlayerSettings("user-1", Language.EN, List.of("HISTORY"), false, null, 0);
         fixture.given(new PlayerSettingsChangedEvent("user-1", english, NOW))
                 .when(CompleteOnboardingCommand.of("user-1", NOW))
                 .expectEventsMatching(only(PlayerSettingsChangedEvent.class, event -> event.settings().equals(
-                        new PlayerSettings(Language.EN, List.of("HISTORY"), false, NOW))));
-        fixture.given(new PlayerSettingsChangedEvent("user-1", new PlayerSettings(Language.EN, List.of(), true, NOW),
+                        new PlayerSettings("user-1", Language.EN, List.of("HISTORY"), false, NOW, 1))));
+        fixture.given(new PlayerSettingsChangedEvent("user-1", new PlayerSettings("user-1", Language.EN, List.of(), true, NOW, 0),
                         NOW))
                 .when(CompleteOnboardingCommand.of("user-1", NOW.plusSeconds(60)))
                 .expectNoEvents();

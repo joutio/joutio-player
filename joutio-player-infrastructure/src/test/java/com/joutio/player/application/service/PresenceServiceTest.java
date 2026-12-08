@@ -1,11 +1,10 @@
 package com.joutio.player.application.service;
 
-import com.joutio.player.domain.model.PresenceResponse;
+import com.joutio.player.domain.model.PlayerPresence;
 import com.joutio.player.domain.query.PresenceQuery;
-import com.joutio.player.domain.port.out.LiveVersionPort;
 import org.axonframework.queryhandling.QueryUpdateEmitter;
 import com.joutio.player.domain.event.PresenceEvent;
-import com.joutio.player.domain.model.PlayerPresence;
+import com.joutio.player.domain.model.PresenceEntry;
 import com.joutio.player.domain.model.PresenceRules;
 import com.joutio.player.domain.model.PresenceStatus;
 import com.joutio.player.domain.port.out.PresenceRepositoryPort;
@@ -33,19 +32,18 @@ class PresenceServiceTest {
     private EventGateway eventGateway;
     private PresenceService service;
 
-    private final LiveVersionPort versions = mock(LiveVersionPort.class);
     private final QueryUpdateEmitter emitter = mock(QueryUpdateEmitter.class);
 
     @BeforeEach
     void setUp() {
         repository = new InMemoryPresenceRepository();
         eventGateway = mock(EventGateway.class);
-        service = new PresenceService(repository, eventGateway, versions, emitter);
+        service = new PresenceService(repository, eventGateway, emitter);
     }
 
     @Test
     void firstSessionMarksPlayerOnlineWithoutDomainEvent() {
-        PlayerPresence presence = service.sessionConnected("s1", "u1", "bff:1");
+        PresenceEntry presence = service.sessionConnected("s1", "u1", "bff:1");
 
         assertThat(presence.status()).isEqualTo(PresenceStatus.ONLINE);
         assertThat(presence.lastSeenAt()).isNotNull();
@@ -55,16 +53,14 @@ class PresenceServiceTest {
 
     @Test
     void goingOnlineEmitsThePresenceToItsSubscribersWithTheNextVersion() {
-        org.mockito.Mockito.when(versions.increment("presence", "u1")).thenReturn(3L);
-
         service.sessionConnected("s1", "u1", "bff:1");
         service.sessionConnected("s2", "u1", "bff:1");
 
         org.mockito.ArgumentCaptor<Object> update = org.mockito.ArgumentCaptor.forClass(Object.class);
         verify(emitter, times(1)).emit(org.mockito.ArgumentMatchers.eq(PresenceQuery.GetPresenceQuery.class), any(),
                 update.capture());
-        assertThat(update.getValue()).isEqualTo(new PresenceResponse("u1", PresenceStatus.ONLINE,
-                ((PresenceResponse) update.getValue()).lastSeenAt(), 3));
+        assertThat(update.getValue()).isEqualTo(new PlayerPresence("u1", PresenceStatus.ONLINE,
+                ((PlayerPresence) update.getValue()).lastSeenAt(), 1));
     }
 
     @Test
@@ -95,7 +91,7 @@ class PresenceServiceTest {
     void closingLastSessionArmsOfflineDeadlineAndStaysOnline() {
         service.sessionConnected("s1", "u1", "bff:1");
 
-        PlayerPresence presence = service.sessionDisconnected("s1", "u1");
+        PresenceEntry presence = service.sessionDisconnected("s1", "u1");
 
         assertThat(presence.status()).isEqualTo(PresenceStatus.ONLINE);
         assertThat(presence.lastSeenAt()).isNotNull();
@@ -212,7 +208,7 @@ class PresenceServiceTest {
 
     private static final class InMemoryPresenceRepository implements PresenceRepositoryPort {
 
-        private final Map<String, PlayerPresence> presences = new HashMap<>();
+        private final Map<String, PresenceEntry> presences = new HashMap<>();
         private final Map<String, String> sessionOwners = new HashMap<>();
         private final Map<String, String> sessionInstances = new HashMap<>();
         private final Map<String, Instant> sessionConnectedAt = new HashMap<>();
@@ -228,18 +224,25 @@ class PresenceServiceTest {
         }
 
         @Override
-        public PlayerPresence save(PlayerPresence presence) {
+        public PresenceEntry save(PresenceEntry presence) {
             presences.put(presence.userId(), presence);
             return presence;
         }
 
         @Override
-        public Optional<PlayerPresence> findById(String userId) {
+        public PresenceEntry nextVersion(String userId) {
+            PresenceEntry next = presences.get(userId).toBuilder().version(presences.get(userId).version() + 1).build();
+            presences.put(userId, next);
+            return next;
+        }
+
+        @Override
+        public Optional<PresenceEntry> findById(String userId) {
             return Optional.ofNullable(presences.get(userId));
         }
 
         @Override
-        public List<PlayerPresence> findByGameId(String gameId) {
+        public List<PresenceEntry> findByGameId(String gameId) {
             return presences.values().stream().filter(presence -> gameId.equals(presence.gameId())).toList();
         }
 
@@ -310,7 +313,7 @@ class PresenceServiceTest {
         }
 
         @Override
-        public List<PlayerPresence> findDueOffline(Instant now) {
+        public List<PresenceEntry> findDueOffline(Instant now) {
             return presences.values().stream()
                     .filter(presence -> presence.online())
                     .filter(presence -> presence.offlineDeadlineAt() != null
@@ -321,7 +324,7 @@ class PresenceServiceTest {
 
         @Override
         public boolean markOffline(String userId, Instant now) {
-            PlayerPresence presence = presences.get(userId);
+            PresenceEntry presence = presences.get(userId);
             if (presence == null
                     || !presence.online()
                     || presence.offlineDeadlineAt() == null

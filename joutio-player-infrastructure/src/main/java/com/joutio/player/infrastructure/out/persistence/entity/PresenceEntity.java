@@ -36,4 +36,8 @@ public class PresenceEntity {
 
     @Column(name = "offline_deadline_at")
     private Instant offlineDeadlineAt;
+
+    /** Changements de statut : écrit seulement par {@code nextVersion}, jamais par un {@code save}. */
+    @Column(name = "version", nullable = false, updatable = false)
+    private long version;
 }

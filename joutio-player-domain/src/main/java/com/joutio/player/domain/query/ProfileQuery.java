@@ -6,24 +6,20 @@ import java.util.List;
 public interface ProfileQuery {
 
     /**
-     * Le profil public en ressource ({@link com.joutio.player.domain.model.ProfileResponse}, {@code null} s'il n'existe
-     * pas), puis sa valeur entière à chaque changement.
+     * Le profil public ({@link com.joutio.player.domain.model.PlayerProfile}, {@code null} s'il n'existe pas), puis
+     * chaque {@code PlayerProfileEvent}.
      */
     record GetProfileQuery(String userId) implements ProfileQuery {
     }
 
     /**
-     * Les réglages privés du joueur ({@link com.joutio.player.domain.model.ProfileSettingsResponse}), puis leur valeur
-     * entière à chaque changement.
+     * Les réglages privés du joueur ({@link com.joutio.player.domain.model.PlayerSettings}, valeurs par défaut à la
+     * version -1 avant tout réglage), puis chaque {@code PlayerSettingsEvent}.
      */
     record GetProfileSettingsQuery(String userId) implements ProfileQuery {
     }
 
-    /** Profils publics en lot ({@code List<ProfileResponse>}), les inconnus omis. */
-    record GetProfilesByIdsQuery(List<String> userIds) implements ProfileQuery {
-    }
-
-    /** Suggestions de joueurs par pseudonyme (palette ⌘K), ordre alphabétique ({@code List<ProfileResponse>}). */
+    /** Suggestions de joueurs par pseudonyme (palette ⌘K), ordre alphabétique ({@code List<PlayerProfile>}). */
     record GetProfileSuggestionsQuery(String nameQuery, int limit) implements ProfileQuery {
     }
 

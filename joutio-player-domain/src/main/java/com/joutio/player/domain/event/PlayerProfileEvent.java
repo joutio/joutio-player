@@ -5,7 +5,7 @@ import com.joutio.player.domain.model.PlayerProfile;
 import java.time.Instant;
 
 /** Le profil public d'un joueur : chaque événement porte le profil entier après le changement. */
-public interface PlayerProfileEvent {
+public sealed interface PlayerProfileEvent {
 
     String userId();
 

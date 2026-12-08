@@ -22,7 +22,8 @@ import java.util.Locale;
 
 /**
  * Le profil public d'un joueur ({@code profile:<userId>}) : pseudonyme, avatar, bio, pays, bannière, titre porté.
- * Créé à l'inscription, modifié par le joueur seul, par correctif ; chaque changement émet le profil entier. Le
+ * Créé à l'inscription, modifié par le joueur seul, par correctif ; chaque changement émet le profil entier, à la
+ * version de son événement. Le
  * pseudonyme est réservé sans tenir compte de la casse ({@link PseudonymClaimPort}).
  */
 @Aggregate
@@ -47,7 +48,7 @@ public class PlayerProfileAggregate {
         }
         String pseudonym = claimInitialPseudonym(command.userId(), command.initialPseudonym(), claims);
         AggregateLifecycle.apply(new PlayerProfileEvent.PlayerProfileCreatedEvent(command.userId(),
-                PlayerProfile.of(pseudonym), Instant.now()));
+                PlayerProfile.of(command.userId(), pseudonym), Instant.now()));
     }
 
     @CommandHandler
@@ -57,19 +58,28 @@ public class PlayerProfileAggregate {
         }
         PlayerProfilePatch patch = command.patch();
         PlayerProfile next = new PlayerProfile(
+                userId,
                 patch.pseudonym() == null ? profile.pseudonym() : validPseudonym(patch.pseudonym()),
                 patch.avatarOptions() == null ? profile.avatarOptions() : validAvatarOptions(patch.avatarOptions()),
                 patch.bio() == null ? profile.bio() : validBio(patch.bio()),
                 patch.country() == null ? profile.country() : validCountry(patch.country()),
                 patch.bannerUrl() == null ? profile.bannerUrl() : validBannerUrl(patch.bannerUrl()),
-                patch.equippedTitle() == null ? profile.equippedTitle() : validEquippedTitle(patch.equippedTitle()));
-        if (next.equals(profile)) {
+                patch.equippedTitle() == null ? profile.equippedTitle() : validEquippedTitle(patch.equippedTitle()),
+                profile.version());
+        if (next.equals(profile.at(profile.version()))) {
             return;
         }
         if (!next.pseudonym().equals(profile.pseudonym())) {
             renamePseudonym(profile.pseudonym(), next.pseudonym(), claims);
         }
-        AggregateLifecycle.apply(new PlayerProfileEvent.PlayerProfileChangedEvent(userId, next, Instant.now()));
+        AggregateLifecycle.apply(new PlayerProfileEvent.PlayerProfileChangedEvent(userId, next.at(nextVersion()),
+                Instant.now()));
+    }
+
+    /** Séquence du prochain événement : la version qu'il porte, quel que soit l'historique. */
+    private static long nextVersion() {
+        Long current = AggregateLifecycle.getVersion();
+        return current == null ? 0 : current + 1;
     }
 
     @EventSourcingHandler

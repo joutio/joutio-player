@@ -10,7 +10,7 @@ import lombok.Setter;
 
 import java.time.Instant;
 
-/** Projection JPA d'un blocage actif. */
+/** Read model d'un blocage ({@code PlayerBlock}), gardé après un déblocage. */
 @Getter
 @Setter
 @Entity
@@ -26,6 +26,12 @@ public class PlayerBlockEntity {
     @Column(name = "blocked_id", length = 255, nullable = false)
     private String blockedId;
 
-    @Column(name = "blocked_at", nullable = false)
-    private Instant blockedAt;
+    @Column(name = "blocked", nullable = false)
+    private boolean blocked;
+
+    @Column(name = "changed_at", nullable = false)
+    private Instant changedAt;
+
+    @Column(name = "version", nullable = false)
+    private long version;
 }

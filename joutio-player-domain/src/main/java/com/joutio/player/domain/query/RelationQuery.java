@@ -6,31 +6,44 @@ import com.joutio.player.domain.model.FollowDirection;
 public interface RelationQuery {
 
     /**
-     * La relation ({@link com.joutio.player.domain.model.RelationResponse}) de clé {@code lecteur:cible}, puis sa valeur
-     * entière à chaque changement.
+     * Le suivi ({@link com.joutio.player.domain.model.PlayerFollow}, {@code null} s'il n'a jamais existé) de clé
+     * {@code suiveur:suivi}, puis chaque {@code PlayerFollowEvent}.
      */
-    record GetRelationQuery(String key) implements RelationQuery {
+    record GetPlayerFollowQuery(String key) implements RelationQuery {
 
-        public static String key(String viewerId, String targetId) {
-            return viewerId + ":" + targetId;
-        }
-
-        public String viewerId() {
+        public String followerId() {
             int separator = key.indexOf(':');
             return separator < 0 ? key : key.substring(0, separator);
         }
 
-        public String targetId() {
+        public String followedId() {
             int separator = key.indexOf(':');
             return separator < 0 ? "" : key.substring(separator + 1);
         }
     }
 
     /**
-     * Les compteurs du joueur ({@link com.joutio.player.domain.model.FollowCountsResponse}), puis leur valeur entière
-     * à chaque changement.
+     * Le blocage ({@link com.joutio.player.domain.model.PlayerBlock}, {@code null} s'il n'a jamais existé) de clé
+     * {@code bloqueur:bloqué}, puis chaque {@code PlayerBlockEvent}.
      */
-    record GetFollowCountsQuery(String userId) implements RelationQuery {
+    record GetPlayerBlockQuery(String key) implements RelationQuery {
+
+        public String blockerId() {
+            int separator = key.indexOf(':');
+            return separator < 0 ? key : key.substring(0, separator);
+        }
+
+        public String blockedId() {
+            int separator = key.indexOf(':');
+            return separator < 0 ? "" : key.substring(separator + 1);
+        }
+    }
+
+    /**
+     * La popularité du joueur ({@link com.joutio.player.domain.model.PlayerPopularity}, {@code null} tant que personne
+     * ne le suit ni n'est suivi), puis chaque {@code PlayerPopularityEvent}.
+     */
+    record GetPlayerPopularityQuery(String userId) implements RelationQuery {
     }
 
     /**
@@ -40,7 +53,7 @@ public interface RelationQuery {
     record GetFollowsQuery(String userId, FollowDirection direction, int page, int size) implements RelationQuery {
     }
 
-    /** Joueurs bloqués par {@code userId}, du plus récent au plus ancien ({@code List<PlayerBlock>}). */
+    /** Blocages en cours de {@code userId}, du plus récent au plus ancien ({@code List<PlayerBlock>}). */
     record GetBlockedPlayersQuery(String userId) implements RelationQuery {
     }
 

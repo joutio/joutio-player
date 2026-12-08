@@ -16,6 +16,7 @@ import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Component;
 
 import java.util.List;
+import java.util.Optional;
 
 @Component
 public class RelationRepositoryAdapter implements RelationRepositoryPort {
@@ -33,36 +34,25 @@ public class RelationRepositoryAdapter implements RelationRepositoryPort {
         PlayerFollowEntity entity = new PlayerFollowEntity();
         entity.setFollowerId(follow.followerId());
         entity.setFollowedId(follow.followedId());
-        entity.setFollowedAt(follow.followedAt());
+        entity.setFollowed(follow.followed());
+        entity.setChangedAt(follow.changedAt());
+        entity.setVersion(follow.version());
         follows.save(entity);
     }
 
     @Override
-    public void deleteFollow(String followerId, String followedId) {
-        follows.deleteById(new PlayerFollowKey(followerId, followedId));
-    }
-
-    @Override
-    public boolean following(String followerId, String followedId) {
-        return follows.existsById(new PlayerFollowKey(followerId, followedId));
-    }
-
-    @Override
-    public long countFollowing(String userId) {
-        return follows.countByFollowerId(userId);
-    }
-
-    @Override
-    public long countFollowers(String userId) {
-        return follows.countByFollowedId(userId);
+    public Optional<PlayerFollow> findFollow(String followerId, String followedId) {
+        return follows.findById(new PlayerFollowKey(followerId, followedId)).map(entity -> new PlayerFollow(
+                PlayerFollow.key(entity.getFollowerId(), entity.getFollowedId()), entity.getFollowerId(),
+                entity.getFollowedId(), entity.isFollowed(), entity.getChangedAt(), entity.getVersion()));
     }
 
     @Override
     public FollowPage follows(String userId, FollowDirection direction, int page, int size) {
         PageRequest request = PageRequest.of(page, size);
         Page<PlayerFollowEntity> result = direction == FollowDirection.FOLLOWING
-                ? follows.findByFollowerIdOrderByFollowedAtDesc(userId, request)
-                : follows.findByFollowedIdOrderByFollowedAtDesc(userId, request);
+                ? follows.findByFollowerIdAndFollowedTrueOrderByChangedAtDesc(userId, request)
+                : follows.findByFollowedIdAndFollowedTrueOrderByChangedAtDesc(userId, request);
         List<String> userIds = result.getContent().stream()
                 .map(entity -> direction == FollowDirection.FOLLOWING ? entity.getFollowedId() : entity.getFollowerId())
                 .toList();
@@ -74,29 +64,31 @@ public class RelationRepositoryAdapter implements RelationRepositoryPort {
         PlayerBlockEntity entity = new PlayerBlockEntity();
         entity.setBlockerId(block.blockerId());
         entity.setBlockedId(block.blockedId());
-        entity.setBlockedAt(block.blockedAt());
+        entity.setBlocked(block.blocked());
+        entity.setChangedAt(block.changedAt());
+        entity.setVersion(block.version());
         blocks.save(entity);
     }
 
     @Override
-    public void deleteBlock(String blockerId, String blockedId) {
-        blocks.deleteById(new PlayerBlockKey(blockerId, blockedId));
-    }
-
-    @Override
-    public boolean blocked(String blockerId, String blockedId) {
-        return blocks.existsById(new PlayerBlockKey(blockerId, blockedId));
+    public Optional<PlayerBlock> findBlock(String blockerId, String blockedId) {
+        return blocks.findById(new PlayerBlockKey(blockerId, blockedId)).map(RelationRepositoryAdapter::toBlock);
     }
 
     @Override
     public List<PlayerBlock> blockedBy(String blockerId) {
-        return blocks.findByBlockerIdOrderByBlockedAtDesc(blockerId).stream()
-                .map(entity -> new PlayerBlock(entity.getBlockerId(), entity.getBlockedId(), entity.getBlockedAt()))
+        return blocks.findByBlockerIdAndBlockedTrueOrderByChangedAtDesc(blockerId).stream()
+                .map(RelationRepositoryAdapter::toBlock)
                 .toList();
     }
 
     @Override
     public List<String> blockRelations(String userId) {
         return blocks.findRelations(userId).stream().distinct().toList();
+    }
+
+    private static PlayerBlock toBlock(PlayerBlockEntity entity) {
+        return new PlayerBlock(PlayerBlock.key(entity.getBlockerId(), entity.getBlockedId()), entity.getBlockerId(),
+                entity.getBlockedId(), entity.isBlocked(), entity.getChangedAt(), entity.getVersion());
     }
 }

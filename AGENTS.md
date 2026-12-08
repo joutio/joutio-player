@@ -10,7 +10,9 @@ Lire : `../../AGENTS.md`, [`docs/backend/`](../../docs/backend/hexagonal.md), ex
 
 ## Agrégats
 
-Un agrégat par notion, ids préfixés, chaque événement porte l'**état entier** après le changement.
+Un agrégat par notion, ids préfixés, chaque événement porte l'**état entier** après le changement. Le profil et les
+réglages portent aussi leur `version` : la séquence de leur événement (`AggregateLifecycle.getVersion()`), si bien que
+le record de l'événement est celui que sert la requête.
 
 | Agrégat (id) | Porte | Commandes → événements |
 |---|---|---|
@@ -18,6 +20,7 @@ Un agrégat par notion, ids préfixés, chaque événement porte l'**état entie
 | `PlayerSettingsAggregate` (`settings:<userId>`) | `PlayerSettings` : langue, centres d'intérêt (0–3), entraînement auto, fin d'onboarding | `EditPlayerSettingsCommand(correctif)`, `CompleteOnboardingCommand` → `PlayerSettingsChangedEvent` |
 | `PlayerFollowAggregate` (`follow:<suiveur>:<suivi>`) | suivi actif ou non | `FollowPlayerCommand`, `UnfollowPlayerCommand` → `PlayerFollowedEvent`, `PlayerUnfollowedEvent` |
 | `PlayerBlockAggregate` (`block:<bloqueur>:<bloqué>`) | blocage actif ou non | `BlockPlayerCommand`, `UnblockPlayerCommand` → `PlayerBlockedEvent`, `PlayerUnblockedEvent` |
+| `PlayerPopularityAggregate` (`popularity:<userId>`) | abonnés et abonnements comptés (`PlayerPopularityPolicy`, `@DisallowReplay`, sur les suivis) | `CountPlayerFollowerCommand`, `CountFollowedPlayerCommand` (idempotentes, chacune nomme sa source) → `PlayerPopularityChangedEvent` (état entier) |
 
 - **Correctif** : un champ `null` reste inchangé, une chaîne vide efface un champ facultatif (le pseudonyme ne
   s'efface pas). Aucun événement si l'état ne change pas. Seul le joueur modifie son profil et ses réglages
@@ -46,18 +49,23 @@ Un agrégat par notion, ids préfixés, chaque événement porte l'**état entie
 
 ## Read models et ressources
 
+Le `@QueryHandler` renvoie le record du domaine tel qu'il est stocké, `null` s'il n'existe pas ; la projection émet
+ensuite chaque événement du domaine en `EventEnvelope` ([ADR 0002](../../docs/backend/decisions/0002-vues-servies-bff-passerelle.md),
+avenant du 2026-12-03).
+
 | Projection (groupe) | Table | Ressource |
 |---|---|---|
-| `PlayerProfileProjection` (`player-profile-projection`) | `player_profile` | `profile` → `ProfileResponse`, valeur entière à chaque changement ; version = séquence + 1 |
-| `PlayerSettingsProjection` (`player-settings-projection`) | `player_settings` | `profile-settings` → `ProfileSettingsResponse` (valeurs par défaut à la version 0 avant tout réglage) |
-| `RelationProjection` (`relation-projection`) | `player_follow`, `player_block` | `relation` (`lecteur:cible`) et `follow-counts`, version `live_version` (`RelationService`) |
-| `PresenceService` | `presence_entry`, `presence_session` | `presence` → `PresenceResponse` (`ONLINE\|IN_GAME\|OFFLINE`) |
+| `PlayerProfileProjection` (`player-profile-projection`) | `player_profile` | `profile` → `PlayerProfile`, puis `PlayerProfileEvent` |
+| `PlayerSettingsProjection` (`player-settings-projection`) | `player_settings` | `profile-settings` → `PlayerSettings` (valeurs par défaut à la version -1 avant tout réglage), puis `PlayerSettingsEvent` |
+| `RelationProjection` (`relation-projection`) | `player_follow`, `player_block` (une ligne par paire, gardée après la fin) | `player-follow` (`suiveur:suivi`) → `PlayerFollow`, `player-block` (`bloqueur:bloqué`) → `PlayerBlock`, puis leurs événements |
+| `PlayerPopularityProjection` (`relation-projection`) | `player_popularity` | `player-popularity` → `PlayerPopularity`, puis `PlayerPopularityEvent` |
+| `PresenceService` (hors event store) | `presence_entry`, `presence_session` | `presence` → `PlayerPresence` public (`ONLINE\|IN_GAME\|OFFLINE`, `lastSeenAt`), valeur entière à chaque changement de statut, version incrémentée atomiquement (`nextVersion`) |
 
-Autres lectures (`joutio-player-domain`) : `ProfileQuery` (`GetProfilesByIdsQuery`, `GetProfileSuggestionsQuery`,
+Autres lectures (`joutio-player-domain`) : `ProfileQuery` (`GetProfileSuggestionsQuery`,
 `CountImageReferencesQuery`, `CheckPseudonymAvailabilityQuery`), `RelationQuery` (`GetFollowsQuery` → `FollowPage` :
 ids dans l'ordre de suivi, `GetBlockedPlayersQuery`, `GetBlockRelationsQuery`). Suppression de compte
-(`AccountDeletionHandler`) : tables du joueur, versions des relations où il est lecteur ou cible, agrégats `profile:`,
-`settings:`, `follow:`, `block:` effacés de l'event store, compteurs des joueurs reliés réémis.
+(`AccountDeletionHandler`) : tables du joueur, agrégats `profile:`, `settings:`, `popularity:`, `follow:`, `block:`
+effacés de l'event store ; les joueurs encore reliés ne le comptent plus (commandes de popularité).
 
 ## Contrats consommés
 
@@ -74,5 +82,3 @@ mvn -pl joutio-player-infrastructure test
 ## Pièges
 
 - `PseudonymGenerator` est déterministe (id du joueur + tentative) : une inscription rejouée propose le même pseudonyme.
-- Les versions des ressources `profile` et `profile-settings` valent séquence + 1 : la première est 1, les réglages
-  par défaut restent à 0, et le pont du BFF relaie le premier réglage.

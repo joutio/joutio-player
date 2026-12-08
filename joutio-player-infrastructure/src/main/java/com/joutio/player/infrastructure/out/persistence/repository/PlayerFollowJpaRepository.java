@@ -8,11 +8,7 @@ import org.springframework.data.jpa.repository.JpaRepository;
 
 public interface PlayerFollowJpaRepository extends JpaRepository<PlayerFollowEntity, PlayerFollowKey> {
 
-    long countByFollowerId(String followerId);
+    Page<PlayerFollowEntity> findByFollowerIdAndFollowedTrueOrderByChangedAtDesc(String followerId, Pageable pageable);
 
-    long countByFollowedId(String followedId);
-
-    Page<PlayerFollowEntity> findByFollowerIdOrderByFollowedAtDesc(String followerId, Pageable pageable);
-
-    Page<PlayerFollowEntity> findByFollowedIdOrderByFollowedAtDesc(String followedId, Pageable pageable);
+    Page<PlayerFollowEntity> findByFollowedIdAndFollowedTrueOrderByChangedAtDesc(String followedId, Pageable pageable);
 }

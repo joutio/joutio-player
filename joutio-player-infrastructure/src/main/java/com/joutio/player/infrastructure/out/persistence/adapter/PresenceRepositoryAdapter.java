@@ -1,12 +1,14 @@
 package com.joutio.player.infrastructure.out.persistence.adapter;
 
-import com.joutio.player.domain.model.PlayerPresence;
+import com.joutio.player.domain.model.PresenceEntry;
 import com.joutio.player.domain.port.out.PresenceRepositoryPort;
 import com.joutio.player.infrastructure.out.persistence.entity.PresenceEntity;
 import com.joutio.player.infrastructure.out.persistence.entity.PresenceSessionEntity;
 import com.joutio.player.infrastructure.out.persistence.mapper.PresenceEntityMapper;
 import com.joutio.player.infrastructure.out.persistence.repository.PresenceJpaRepository;
 import com.joutio.player.infrastructure.out.persistence.repository.PresenceSessionJpaRepository;
+import jakarta.persistence.EntityManager;
+import jakarta.persistence.PersistenceContext;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -20,6 +22,9 @@ public class PresenceRepositoryAdapter implements PresenceRepositoryPort {
     private final PresenceJpaRepository presenceJpaRepository;
     private final PresenceSessionJpaRepository presenceSessionJpaRepository;
 
+    @PersistenceContext
+    private EntityManager entityManager;
+
     public PresenceRepositoryAdapter(PresenceJpaRepository presenceJpaRepository,
                                      PresenceSessionJpaRepository presenceSessionJpaRepository) {
         this.presenceJpaRepository = presenceJpaRepository;
@@ -28,14 +33,24 @@ public class PresenceRepositoryAdapter implements PresenceRepositoryPort {
 
     @Override
     @Transactional
-    public PlayerPresence save(PlayerPresence presence) {
+    public PresenceEntry save(PresenceEntry presence) {
         PresenceEntity saved = presenceJpaRepository.save(PresenceEntityMapper.toEntity(presence));
         return PresenceEntityMapper.toDomain(saved);
     }
 
     @Override
+    @Transactional
+    public PresenceEntry nextVersion(String userId) {
+        long version = ((Number) entityManager.createNativeQuery("""
+                        UPDATE presence_entry SET version = version + 1 WHERE user_id = :userId RETURNING version""")
+                .setParameter("userId", userId)
+                .getSingleResult()).longValue();
+        return findById(userId).orElseThrow().toBuilder().version(version).build();
+    }
+
+    @Override
     @Transactional(readOnly = true)
-    public Optional<PlayerPresence> findById(String userId) {
+    public Optional<PresenceEntry> findById(String userId) {
         return presenceJpaRepository.findById(userId).map(PresenceEntityMapper::toDomain);
     }
 
@@ -99,7 +114,7 @@ public class PresenceRepositoryAdapter implements PresenceRepositoryPort {
 
     @Override
     @Transactional(readOnly = true)
-    public List<PlayerPresence> findDueOffline(Instant now) {
+    public List<PresenceEntry> findDueOffline(Instant now) {
         return presenceJpaRepository.findDueOffline(now).stream()
                 .map(PresenceEntityMapper::toDomain)
                 .toList();
@@ -107,7 +122,7 @@ public class PresenceRepositoryAdapter implements PresenceRepositoryPort {
 
     @Override
     @Transactional(readOnly = true)
-    public List<PlayerPresence> findByGameId(String gameId) {
+    public List<PresenceEntry> findByGameId(String gameId) {
         return presenceJpaRepository.findByGameId(gameId).stream().map(PresenceEntityMapper::toDomain).toList();
     }
 

@@ -13,8 +13,11 @@ public interface PlayerSettingsCommand {
     }
 
     /** Édition par le joueur lui-même ({@code requestedBy}), par correctif. */
-    record EditPlayerSettingsCommand(@TargetAggregateIdentifier String settingsId, String userId, String requestedBy,
-                                     PlayerSettingsPatch patch) implements PlayerSettingsCommand {
+    record EditPlayerSettingsCommand(@TargetAggregateIdentifier String settingsId,
+                                     String userId,
+                                     String requestedBy,
+                                     PlayerSettingsPatch patch
+    ) implements PlayerSettingsCommand {
 
         public static EditPlayerSettingsCommand of(String userId, String requestedBy, PlayerSettingsPatch patch) {
             return new EditPlayerSettingsCommand(PlayerSettingsCommand.settingsId(userId), userId, requestedBy, patch);

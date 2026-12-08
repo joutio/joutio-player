@@ -3,7 +3,7 @@ package com.joutio.player.domain.event;
 import java.time.Instant;
 
 /** Un joueur en suit un autre, ou ne le suit plus. */
-public interface PlayerFollowEvent {
+public sealed interface PlayerFollowEvent {
 
     String followerId();
 

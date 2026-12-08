@@ -7,7 +7,9 @@ import jakarta.persistence.Table;
 import lombok.Getter;
 import lombok.Setter;
 
-/** Read model des réglages privés ({@code ProfileSettingsResponse}). */
+import java.time.Instant;
+
+/** Read model des réglages privés ({@code PlayerSettings}). */
 @Getter
 @Setter
 @Entity
@@ -29,8 +31,8 @@ public class PlayerSettingsEntity {
     @Column(name = "auto_train_on_timeout", nullable = false)
     private boolean autoTrainOnTimeout;
 
-    @Column(name = "onboarding_completed", nullable = false)
-    private boolean onboardingCompleted;
+    @Column(name = "onboarding_completed_at")
+    private Instant onboardingCompletedAt;
 
     @Column(name = "version", nullable = false)
     private long version;

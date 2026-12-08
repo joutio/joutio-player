@@ -1,9 +1,9 @@
 package com.joutio.player.application.handler.query;
 
 import com.joutio.player.domain.model.ImageReferenceCount;
-import com.joutio.player.domain.model.ProfileResponse;
+import com.joutio.player.domain.model.PlayerProfile;
 import com.joutio.player.domain.model.ProfileRules;
-import com.joutio.player.domain.model.ProfileSettingsResponse;
+import com.joutio.player.domain.model.PlayerSettings;
 import com.joutio.player.domain.model.PseudonymAvailability;
 import com.joutio.player.domain.port.out.ProfileRepositoryPort;
 import com.joutio.player.domain.port.out.PseudonymClaimPort;
@@ -14,7 +14,7 @@ import org.springframework.stereotype.Component;
 import java.util.List;
 
 /**
- * Profil public et réglages : lectures des read models, changements émis par les projections.
+ * Profil public et réglages : les records tels qu'ils sont stockés, leurs événements émis par les projections.
  */
 @Component
 public class ProfileQueryHandler {
@@ -28,25 +28,20 @@ public class ProfileQueryHandler {
     }
 
     @QueryHandler
-    public ProfileResponse handle(ProfileQuery.GetProfileQuery query) {
+    public PlayerProfile handle(ProfileQuery.GetProfileQuery query) {
         return profiles.findProfile(query.userId()).orElse(null);
     }
 
     /**
-     * Valeurs par défaut à la version 0 tant que le joueur n'a rien réglé.
+     * Valeurs par défaut à la version -1 tant que le joueur n'a rien réglé.
      */
     @QueryHandler
-    public ProfileSettingsResponse handle(ProfileQuery.GetProfileSettingsQuery query) {
-        return profiles.findSettings(query.userId()).orElseGet(() -> ProfileSettingsResponse.defaults(query.userId()));
+    public PlayerSettings handle(ProfileQuery.GetProfileSettingsQuery query) {
+        return profiles.findSettings(query.userId()).orElseGet(() -> PlayerSettings.defaults(query.userId()));
     }
 
     @QueryHandler
-    public List<ProfileResponse> handle(ProfileQuery.GetProfilesByIdsQuery query) {
-        return profiles.findProfiles(query.userIds());
-    }
-
-    @QueryHandler
-    public List<ProfileResponse> handle(ProfileQuery.GetProfileSuggestionsQuery query) {
+    public List<PlayerProfile> handle(ProfileQuery.GetProfileSuggestionsQuery query) {
         return profiles.findSuggestions(query.nameQuery(), query.limit());
     }
 

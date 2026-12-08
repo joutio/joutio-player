@@ -1,6 +1,6 @@
 package com.joutio.player.domain.port.in;
 
-import com.joutio.player.domain.model.PlayerPresence;
+import com.joutio.player.domain.model.PresenceEntry;
 
 import java.util.List;
 
@@ -16,14 +16,14 @@ public interface PresenceUseCase {
      * Enregistre une session temps réel pour un joueur. La première session ouverte
      * met le joueur en ligne et annule toute échéance hors ligne en cours.
      */
-    PlayerPresence sessionConnected(String sessionId, String userId, String instanceId);
+    PresenceEntry sessionConnected(String sessionId, String userId, String instanceId);
 
     /**
      * Ferme une session temps réel. La fermeture de la dernière session arme une échéance de
      * grâce ({@code offline_deadline_at}) ; le balayeur confirmera le passage {@code OFFLINE}
      * si aucune reconnexion n'intervient entre-temps.
      */
-    PlayerPresence sessionDisconnected(String sessionId, String userId);
+    PresenceEntry sessionDisconnected(String sessionId, String userId);
 
     /** Le joueur entre dans une partie : il passe « en partie » s'il est en ligne. */
     void gameStarted(String userId, String gameId);
@@ -32,7 +32,7 @@ public interface PresenceUseCase {
     void gameEnded(String gameId);
 
     /** Présence d'un joueur ; un joueur inconnu est retourné hors ligne. */
-    PlayerPresence get(String userId);
+    PresenceEntry get(String userId);
 
     /**
      * Purge les sessions d'une instance BFF ouvertes avant son démarrage ({@code startedAt}) et

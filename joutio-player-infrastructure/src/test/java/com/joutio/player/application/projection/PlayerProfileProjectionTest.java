@@ -2,7 +2,7 @@ package com.joutio.player.application.projection;
 
 import com.joutio.player.domain.event.PlayerProfileEvent;
 import com.joutio.player.domain.model.PlayerProfile;
-import com.joutio.player.domain.model.ProfileResponse;
+import com.joutio.microservice.core.domain.model.event.EventEnvelope;
 import com.joutio.player.domain.port.out.ProfileRepositoryPort;
 import com.joutio.player.domain.query.ProfileQuery;
 import org.axonframework.queryhandling.QueryUpdateEmitter;
@@ -26,13 +26,14 @@ class PlayerProfileProjectionTest {
 
     @Test
     @SuppressWarnings("unchecked")
-    void change_writesAndEmitsTheWholeProfile_atTheNumberOfEvents() {
-        PlayerProfile profile = new PlayerProfile("Alpha", null, "Hello", "FR", null, null);
-        ProfileResponse expected = new ProfileResponse("u1", "Alpha", null, "FR", "Hello", null, null, 3);
+    void change_writesTheProfileAndEmitsTheEvent() {
+        PlayerProfile profile = new PlayerProfile("u1", "Alpha", null, "Hello", "FR", null, null, 2);
+        PlayerProfileEvent event = new PlayerProfileEvent.PlayerProfileChangedEvent("u1", profile, AT);
 
-        projection.on(new PlayerProfileEvent.PlayerProfileChangedEvent("u1", profile, AT), 2);
+        projection.on(event, 2, AT);
 
-        verify(profiles).saveProfile(expected);
-        verify(emitter).emit(eq(ProfileQuery.GetProfileQuery.class), any(Predicate.class), eq(expected));
+        verify(profiles).saveProfile(profile);
+        verify(emitter).emit(eq(ProfileQuery.GetProfileQuery.class), any(Predicate.class),
+                eq(EventEnvelope.of("u1", 2, AT, event)));
     }
 }

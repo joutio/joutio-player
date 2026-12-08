@@ -7,7 +7,7 @@ import java.time.Instant;
  * être apparié à l'autre) : {@code PlayerBlockedEvent} retire les abonnements entre les deux (player) et annule leurs
  * salles ouvertes (matchmaking).
  */
-public interface PlayerBlockEvent {
+public sealed interface PlayerBlockEvent {
 
     String blockerId();
 

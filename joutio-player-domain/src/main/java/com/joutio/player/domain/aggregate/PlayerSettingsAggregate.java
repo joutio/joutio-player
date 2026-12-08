@@ -22,14 +22,15 @@ import java.util.Locale;
 /**
  * Les réglages privés d'un joueur ({@code settings:<userId>}) : langue, centres d'intérêt, entraînement automatique,
  * fin du parcours d'accueil. Créé au premier réglage (valeurs par défaut avant) ; chaque changement émet les réglages
- * entiers.
+ * entiers,
+ * à la version de leur événement.
  */
 @Aggregate
 public class PlayerSettingsAggregate {
 
     @AggregateIdentifier
     private String settingsId;
-    private PlayerSettings settings = PlayerSettings.defaults();
+    private PlayerSettings settings;
 
     protected PlayerSettingsAggregate() {
     }
@@ -41,22 +42,26 @@ public class PlayerSettingsAggregate {
             throw new ProfileProblems.ProfileNotOwnerProblem(command.userId(), command.requestedBy());
         }
         PlayerSettingsPatch patch = command.patch();
+        PlayerSettings state = current(command.userId());
         PlayerSettings next = new PlayerSettings(
-                patch.language() == null ? settings.language() : patch.language(),
-                patch.interests() == null ? settings.interests() : validInterests(command.userId(), patch.interests()),
-                patch.autoTrainOnTimeout() == null ? settings.autoTrainOnTimeout() : patch.autoTrainOnTimeout(),
-                settings.onboardingCompletedAt());
-        change(command.userId(), next);
+                command.userId(),
+                patch.language() == null ? state.language() : patch.language(),
+                patch.interests() == null ? state.interests() : validInterests(command.userId(), patch.interests()),
+                patch.autoTrainOnTimeout() == null ? state.autoTrainOnTimeout() : patch.autoTrainOnTimeout(),
+                state.onboardingCompletedAt(),
+                state.version());
+        change(next);
     }
 
     @CommandHandler
     @CreationPolicy(AggregateCreationPolicy.CREATE_IF_MISSING)
     public void handle(PlayerSettingsCommand.CompleteOnboardingCommand command) {
-        if (settings.onboardingCompletedAt() != null) {
+        PlayerSettings state = current(command.userId());
+        if (state.onboardingCompletedAt() != null) {
             return;
         }
-        change(command.userId(), new PlayerSettings(settings.language(), settings.interests(),
-                settings.autoTrainOnTimeout(), command.completedAt()));
+        change(new PlayerSettings(state.userId(), state.language(), state.interests(),
+                state.autoTrainOnTimeout(), command.completedAt(), state.version()));
     }
 
     @EventSourcingHandler
@@ -65,9 +70,23 @@ public class PlayerSettingsAggregate {
         this.settings = event.settings();
     }
 
-    private void change(String userId, PlayerSettings next) {
-        if (!next.equals(settings)) {
-            AggregateLifecycle.apply(new PlayerSettingsEvent.PlayerSettingsChangedEvent(userId, next, Instant.now()));
+    private PlayerSettings current(String userId) {
+        return settings == null ? PlayerSettings.defaults(userId) : settings;
+    }
+
+    /** Séquence du prochain événement : la version qu'il porte, quel que soit l'historique. */
+    private static long nextVersion() {
+        Long current = AggregateLifecycle.getVersion();
+        return current == null ? 0 : current + 1;
+    }
+
+    /** Émet les réglages s'ils changent, à la version de leur événement. */
+    private void change(PlayerSettings next) {
+        if (!next.equals(current(next.userId()))) {
+            AggregateLifecycle.apply(new PlayerSettingsEvent.PlayerSettingsChangedEvent(next.userId(),
+                    new PlayerSettings(next.userId(), next.language(), next.interests(), next.autoTrainOnTimeout(),
+                            next.onboardingCompletedAt(), nextVersion()),
+                    Instant.now()));
         }
     }
 

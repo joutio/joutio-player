@@ -24,7 +24,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 class PlayerProfileAggregateTest {
 
     private static final Instant NOW = Instant.parse("2026-09-20T10:00:00Z");
-    private static final PlayerProfile ALPHA = PlayerProfile.of("Alpha");
+    private static final PlayerProfile ALPHA = PlayerProfile.of("user-1", "Alpha");
 
     private final AggregateTestFixture<PlayerProfileAggregate> fixture =
             new AggregateTestFixture<>(PlayerProfileAggregate.class);
@@ -90,7 +90,8 @@ class PlayerProfileAggregateTest {
         fixture.given(created())
                 .when(edit(new PlayerProfilePatch(null, "{\"hair\":\"full\"}", "Hello", "fr", "https://b", "t1:OR")))
                 .expectEventsMatching(only(PlayerProfileChangedEvent.class, event -> event.profile().equals(
-                        new PlayerProfile("Alpha", "{\"hair\":\"full\"}", "Hello", "FR", "https://b", "t1:OR"))));
+                        new PlayerProfile("user-1", "Alpha", "{\"hair\":\"full\"}", "Hello", "FR", "https://b", "t1:OR",
+                                1))));
     }
 
     @Test
@@ -101,9 +102,10 @@ class PlayerProfileAggregateTest {
 
     @Test
     void edit_emptyValues_clearOptionalFields() {
-        fixture.given(created(), changed(new PlayerProfile("Alpha", "{}", "Hello", "FR", "https://b", "t1:OR")))
+        fixture.given(created(), changed(new PlayerProfile("user-1", "Alpha", "{}", "Hello", "FR", "https://b", "t1:OR", 1)))
                 .when(edit(new PlayerProfilePatch(null, "", "", "", "", "")))
-                .expectEventsMatching(only(PlayerProfileChangedEvent.class, event -> event.profile().equals(ALPHA)));
+                .expectEventsMatching(only(PlayerProfileChangedEvent.class,
+                        event -> event.profile().equals(ALPHA.at(2))));
     }
 
     @Test

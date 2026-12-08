@@ -1,6 +1,6 @@
 package com.joutio.player.domain.port.out;
 
-import com.joutio.player.domain.model.PlayerPresence;
+import com.joutio.player.domain.model.PresenceEntry;
 
 import java.time.Instant;
 import java.util.List;
@@ -12,9 +12,12 @@ import java.util.Optional;
  */
 public interface PresenceRepositoryPort {
 
-    PlayerPresence save(PlayerPresence presence);
+    PresenceEntry save(PresenceEntry presence);
 
-    Optional<PlayerPresence> findById(String userId);
+    /** Incrémente atomiquement la version de la présence et la renvoie, à cette version. */
+    PresenceEntry nextVersion(String userId);
+
+    Optional<PresenceEntry> findById(String userId);
 
 
 
@@ -43,10 +46,10 @@ public interface PresenceRepositoryPort {
     void deleteSessionsByInstanceBefore(String instanceId, Instant before);
 
     /** Présences en ligne dont l'échéance hors ligne est dépassée (aucune session restante). */
-    List<PlayerPresence> findDueOffline(Instant now);
+    List<PresenceEntry> findDueOffline(Instant now);
 
     /** Les présences dont la partie en cours est {@code gameId}. */
-    List<PlayerPresence> findByGameId(String gameId);
+    List<PresenceEntry> findByGameId(String gameId);
 
     /**
      * Transition conditionnelle en ligne → hors ligne si l'échéance est toujours dépassée et

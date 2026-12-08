@@ -2,8 +2,8 @@ package com.joutio.player.infrastructure.out.persistence.adapter;
 
 import com.joutio.microservice.core.domain.model.i18n.Language;
 import com.joutio.player.domain.model.ImageReferenceCount;
-import com.joutio.player.domain.model.ProfileResponse;
-import com.joutio.player.domain.model.ProfileSettingsResponse;
+import com.joutio.player.domain.model.PlayerProfile;
+import com.joutio.player.domain.model.PlayerSettings;
 import com.joutio.player.domain.port.out.ProfileRepositoryPort;
 import com.joutio.player.infrastructure.out.persistence.entity.PlayerProfileEntity;
 import com.joutio.player.infrastructure.out.persistence.entity.PlayerSettingsEntity;
@@ -28,7 +28,7 @@ public class ProfileRepositoryAdapter implements ProfileRepositoryPort {
     }
 
     @Override
-    public void saveProfile(ProfileResponse profile) {
+    public void saveProfile(PlayerProfile profile) {
         PlayerProfileEntity entity = new PlayerProfileEntity();
         entity.setUserId(profile.userId());
         entity.setPseudonym(profile.pseudonym());
@@ -42,18 +42,12 @@ public class ProfileRepositoryAdapter implements ProfileRepositoryPort {
     }
 
     @Override
-    public Optional<ProfileResponse> findProfile(String userId) {
+    public Optional<PlayerProfile> findProfile(String userId) {
         return profiles.findById(userId).map(ProfileRepositoryAdapter::toProfile);
     }
 
     @Override
-    public List<ProfileResponse> findProfiles(List<String> userIds) {
-        return userIds.isEmpty() ? List.of()
-                : profiles.findAllById(userIds).stream().map(ProfileRepositoryAdapter::toProfile).toList();
-    }
-
-    @Override
-    public List<ProfileResponse> findSuggestions(String nameQuery, int limit) {
+    public List<PlayerProfile> findSuggestions(String nameQuery, int limit) {
         return profiles.findByPseudonymContainingIgnoreCaseOrderByPseudonymAsc(nameQuery, Limit.of(limit)).stream()
                 .map(ProfileRepositoryAdapter::toProfile)
                 .toList();
@@ -67,31 +61,31 @@ public class ProfileRepositoryAdapter implements ProfileRepositoryPort {
     }
 
     @Override
-    public void saveSettings(ProfileSettingsResponse value) {
+    public void saveSettings(PlayerSettings value) {
         PlayerSettingsEntity entity = new PlayerSettingsEntity();
         entity.setUserId(value.userId());
         entity.setLanguage(value.language().code());
         entity.setInterests(String.join(",", value.interests()));
         entity.setAutoTrainOnTimeout(value.autoTrainOnTimeout());
-        entity.setOnboardingCompleted(value.onboardingCompleted());
+        entity.setOnboardingCompletedAt(value.onboardingCompletedAt());
         entity.setVersion(value.version());
         settings.save(entity);
     }
 
     @Override
-    public Optional<ProfileSettingsResponse> findSettings(String userId) {
-        return settings.findById(userId).map(entity -> new ProfileSettingsResponse(
+    public Optional<PlayerSettings> findSettings(String userId) {
+        return settings.findById(userId).map(entity -> new PlayerSettings(
                 entity.getUserId(),
                 Language.fromCode(entity.getLanguage()),
                 entity.getInterests().isEmpty() ? List.of() : Arrays.asList(entity.getInterests().split(",")),
                 entity.isAutoTrainOnTimeout(),
-                entity.isOnboardingCompleted(),
+                entity.getOnboardingCompletedAt(),
                 entity.getVersion()));
     }
 
-    private static ProfileResponse toProfile(PlayerProfileEntity entity) {
-        return new ProfileResponse(entity.getUserId(), entity.getPseudonym(), entity.getAvatarOptions(),
-                entity.getCountry(), entity.getBio(), entity.getBannerUrl(), entity.getEquippedTitle(),
+    private static PlayerProfile toProfile(PlayerProfileEntity entity) {
+        return new PlayerProfile(entity.getUserId(), entity.getPseudonym(), entity.getAvatarOptions(),
+                entity.getBio(), entity.getCountry(), entity.getBannerUrl(), entity.getEquippedTitle(),
                 entity.getVersion());
     }
 }
