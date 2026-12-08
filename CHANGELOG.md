@@ -1,3 +1,13 @@
+## [0.1.0](https://github.com/joutio/joutio-player/compare/v0.0.3...v0.1.0) (2026-12-08)
+
+### ⚠ BREAKING CHANGES
+
+* **player:** serve the player records and their domain events
+
+### Features
+
+* **player:** serve the player records and their domain events ([5a84a73](https://github.com/joutio/joutio-player/commit/5a84a7391160e439c522430170b5917e13177aa4))
+
 ## [0.0.3](https://github.com/joutio/joutio-player/compare/v0.0.2...v0.0.3) (2026-12-03)
 
 ### Performance Improvements
