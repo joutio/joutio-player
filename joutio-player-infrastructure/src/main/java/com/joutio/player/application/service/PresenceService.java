@@ -10,6 +10,7 @@ import com.joutio.player.domain.query.PresenceQuery;
 import org.axonframework.eventhandling.gateway.EventGateway;
 import org.axonframework.queryhandling.QueryUpdateEmitter;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Instant;
 import java.util.List;
@@ -118,7 +119,9 @@ public class PresenceService implements PresenceUseCase {
                                 .build())));
     }
 
+    /** La bascule hors ligne et son événement sont commités ensemble : un échec laisse l'échéance au balayage suivant. */
     @Override
+    @Transactional
     public void expireOfflineDeadlines() {
         Instant now = Instant.now();
         presenceRepositoryPort.findDueOffline(now).forEach(presence -> {
