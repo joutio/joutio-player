@@ -1,31 +1,43 @@
 package com.joutio.player.domain.command;
 
+import com.joutio.player.domain.identifier.PlayerFollowIdentifier;
+import com.joutio.player.domain.identifier.PlayerIdentifier;
 import org.axonframework.modelling.command.TargetAggregateIdentifier;
 
-/**
- * Suivre un joueur ou ne plus le suivre. Le suivi est identifié par {@code follow:followerId:followedId}
- * ({@link #followId}) : le BFF pose le joueur authentifié en {@code followerId}, aucun autre ne peut viser ce suivi.
- */
-public interface PlayerFollowCommand {
+import java.time.Instant;
 
-    static String followId(String followerId, String followedId) {
-        return "follow:" + followerId + ":" + followedId;
-    }
+/** Suivre un joueur ou ne plus le suivre ; le BFF pose le joueur authentifié en {@code followerId}. */
+public sealed interface PlayerFollowCommand {
 
-    record FollowPlayerCommand(@TargetAggregateIdentifier String followId, String followerId, String followedId)
-            implements PlayerFollowCommand {
+    record FollowPlayerCommand(@TargetAggregateIdentifier PlayerFollowIdentifier followId,
+                               PlayerIdentifier followerId,
+                               PlayerIdentifier followedId,
+                               Instant followedAt) implements PlayerFollowCommand {
 
-        public static FollowPlayerCommand of(String followerId, String followedId) {
-            return new FollowPlayerCommand(PlayerFollowCommand.followId(followerId, followedId), followerId, followedId);
+        public static FollowPlayerCommand of(PlayerIdentifier followerId,
+                                             PlayerIdentifier followedId,
+                                             Instant followedAt) {
+            return new FollowPlayerCommand(
+                    PlayerFollowIdentifier.between(followerId, followedId),
+                    followerId,
+                    followedId,
+                    followedAt);
         }
     }
 
-    record UnfollowPlayerCommand(@TargetAggregateIdentifier String followId, String followerId, String followedId)
-            implements PlayerFollowCommand {
+    record UnfollowPlayerCommand(@TargetAggregateIdentifier PlayerFollowIdentifier followId,
+                                 PlayerIdentifier followerId,
+                                 PlayerIdentifier followedId,
+                                 Instant unfollowedAt) implements PlayerFollowCommand {
 
-        public static UnfollowPlayerCommand of(String followerId, String followedId) {
-            return new UnfollowPlayerCommand(PlayerFollowCommand.followId(followerId, followedId), followerId,
-                    followedId);
+        public static UnfollowPlayerCommand of(PlayerIdentifier followerId,
+                                               PlayerIdentifier followedId,
+                                               Instant unfollowedAt) {
+            return new UnfollowPlayerCommand(
+                    PlayerFollowIdentifier.between(followerId, followedId),
+                    followerId,
+                    followedId,
+                    unfollowedAt);
         }
     }
 }

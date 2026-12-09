@@ -1,60 +1,75 @@
 package com.joutio.player.infrastructure.out.persistence.adapter;
 
+import com.joutio.player.domain.identifier.PlayerIdentifier;
 import com.joutio.player.domain.port.out.PseudonymClaimPort;
-import org.springframework.jdbc.core.JdbcTemplate;
+import com.joutio.player.infrastructure.out.persistence.entity.PseudonymClaimJpaEntity;
+import com.joutio.player.infrastructure.out.persistence.repository.PseudonymClaimJpaRepository;
+import org.jmolecules.architecture.hexagonal.SecondaryAdapter;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Component;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.TransactionDefinition;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionTemplate;
 
-import java.sql.Timestamp;
 import java.time.Instant;
-import java.util.List;
 
 /**
- * Réservation des pseudonymes. {@code INSERT … ON CONFLICT DO NOTHING} : un conflit ne lève pas
- * d'erreur SQL, donc n'interrompt pas la transaction de l'unité de travail Axon (la réservation est
- * annulée avec elle si la commande échoue ensuite).
+ * Réservation des pseudonymes. Chaque écriture a sa propre transaction ({@code REQUIRES_NEW}) : une clé déjà prise
+ * lève une violation d'unicité qui n'interrompt pas la transaction de la commande appelante.
  */
 @Component
+@SecondaryAdapter
 public class PseudonymClaimAdapter implements PseudonymClaimPort {
 
-    private final JdbcTemplate jdbcTemplate;
+    private final PseudonymClaimJpaRepository claims;
+    private final TransactionTemplate ownTransaction;
 
-    public PseudonymClaimAdapter(JdbcTemplate jdbcTemplate) {
-        this.jdbcTemplate = jdbcTemplate;
+    public PseudonymClaimAdapter(PseudonymClaimJpaRepository claims, PlatformTransactionManager transactionManager) {
+        this.claims = claims;
+        this.ownTransaction = new TransactionTemplate(transactionManager);
+        this.ownTransaction.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
     }
 
     @Override
-    public boolean claim(String pseudonymKey, String userId) {
-        if (pseudonymKey == null || pseudonymKey.isEmpty()) {
+    public boolean claim(String pseudonymKey, PlayerIdentifier playerId) {
+        try {
+            return Boolean.TRUE.equals(ownTransaction.execute(status -> claimOrCheck(pseudonymKey, playerId)));
+        } catch (DataIntegrityViolationException taken) {
             return false;
         }
-        jdbcTemplate.update(
-                "INSERT INTO pseudonym_claim (pseudonym_key, user_id, created_at) VALUES (?, ?, ?) "
-                        + "ON CONFLICT (pseudonym_key) DO NOTHING",
-                pseudonymKey, userId, Timestamp.from(Instant.now()));
-        return userId.equals(owner(pseudonymKey));
     }
 
     @Override
-    public void release(String pseudonymKey, String userId) {
-        if (pseudonymKey == null) {
-            return;
-        }
-        jdbcTemplate.update("DELETE FROM pseudonym_claim WHERE pseudonym_key = ? AND user_id = ?",
-                pseudonymKey, userId);
+    public void release(String pseudonymKey, PlayerIdentifier playerId) {
+        ownTransaction.executeWithoutResult(status ->
+                claims.deleteByPseudonymKeyAndPlayerId(pseudonymKey, playerId.value()));
     }
 
     @Override
-    public boolean available(String pseudonymKey, String userId) {
-        if (pseudonymKey == null || pseudonymKey.isEmpty()) {
-            return false;
-        }
-        String owner = owner(pseudonymKey);
-        return owner == null || owner.equals(userId);
+    @Transactional(readOnly = true)
+    public boolean available(String pseudonymKey, PlayerIdentifier playerId) {
+        return claims.findById(pseudonymKey)
+                .map(claim -> claim.getPlayerId().equals(playerId.value()))
+                .orElse(true);
     }
 
-    private String owner(String pseudonymKey) {
-        List<String> owners = jdbcTemplate.queryForList(
-                "SELECT user_id FROM pseudonym_claim WHERE pseudonym_key = ?", String.class, pseudonymKey);
-        return owners.isEmpty() ? null : owners.getFirst();
+    @Override
+    @Transactional
+    public void releaseAll(PlayerIdentifier playerId) {
+        claims.deleteByPlayerId(playerId.value());
+    }
+
+    private boolean claimOrCheck(String pseudonymKey, PlayerIdentifier playerId) {
+        return claims.findById(pseudonymKey)
+                .map(claim -> claim.getPlayerId().equals(playerId.value()))
+                .orElseGet(() -> {
+                    PseudonymClaimJpaEntity claim = new PseudonymClaimJpaEntity();
+                    claim.setPseudonymKey(pseudonymKey);
+                    claim.setPlayerId(playerId.value());
+                    claim.setCreatedAt(Instant.now());
+                    claims.saveAndFlush(claim);
+                    return true;
+                });
     }
 }

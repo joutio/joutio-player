@@ -1,25 +1,25 @@
 package com.joutio.player.domain.port.out;
 
+import com.joutio.player.domain.identifier.PlayerIdentifier;
+import org.jmolecules.architecture.hexagonal.SecondaryPort;
+
 /**
- * Port sortant — réservation atomique d'un pseudonyme (clé normalisée, voir
- * {@link com.joutio.player.domain.model.ProfileRules#pseudonymKey(String)}).
- *
- * <p>Sur le modèle de {@code EmailClaimPort} (identity) : la projection {@code profile_entry} est
- * éventuellement cohérente, l'unicité repose sur une contrainte unique en base.</p>
+ * Réservation des pseudonymes, sans tenir compte de la casse ({@code ProfileRules.pseudonymKey}). Chaque écriture est
+ * commitée dans sa propre transaction : un conflit n'interrompt pas celle de la commande, et une réservation rendue
+ * après un échec le reste.
  */
+@SecondaryPort
 public interface PseudonymClaimPort {
 
-    /**
-     * Réserve la clé pour ce joueur. Idempotent : une clé déjà réservée par le même joueur est
-     * acceptée.
-     *
-     * @return {@code true} si la clé est libre ou déjà à ce joueur, {@code false} si un autre la détient.
-     */
-    boolean claim(String pseudonymKey, String userId);
+    /** Réserve la clé pour le joueur ; vrai si elle est à lui (libre, ou déjà la sienne). */
+    boolean claim(String pseudonymKey, PlayerIdentifier playerId);
 
-    /** Libère la clé si elle appartient encore à ce joueur (idempotent). */
-    void release(String pseudonymKey, String userId);
+    /** Rend la clé si elle appartient au joueur. */
+    void release(String pseudonymKey, PlayerIdentifier playerId);
 
-    /** Vrai si la clé est libre ou détenue par ce joueur (lecture, sans réservation). */
-    boolean available(String pseudonymKey, String userId);
+    /** Libre, ou déjà détenue par le joueur. */
+    boolean available(String pseudonymKey, PlayerIdentifier playerId);
+
+    /** Rend toutes les clés du joueur (suppression du compte). */
+    void releaseAll(PlayerIdentifier playerId);
 }

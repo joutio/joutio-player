@@ -23,7 +23,7 @@ public class BlockUnfollowHandler {
 
     @EventHandler
     public void on(PlayerBlockEvent.PlayerBlockedEvent event) {
-        commandGateway.send(UnfollowPlayerCommand.of(event.blockerId(), event.blockedId()));
-        commandGateway.send(UnfollowPlayerCommand.of(event.blockedId(), event.blockerId()));
+        commandGateway.send(UnfollowPlayerCommand.of(event.blockerId(), event.blockedId(), event.blockedAt()));
+        commandGateway.send(UnfollowPlayerCommand.of(event.blockedId(), event.blockerId(), event.blockedAt()));
     }
 }

@@ -1,14 +1,15 @@
 package com.joutio.player.infrastructure.out.persistence.repository;
 
-import com.joutio.player.infrastructure.out.persistence.entity.PlayerFollowEntity;
+import com.joutio.player.infrastructure.out.persistence.entity.PlayerFollowJpaEntity;
 import com.joutio.player.infrastructure.out.persistence.entity.PlayerFollowKey;
-import org.springframework.data.domain.Page;
-import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
 
-public interface PlayerFollowJpaRepository extends JpaRepository<PlayerFollowEntity, PlayerFollowKey> {
+import java.util.List;
 
-    Page<PlayerFollowEntity> findByFollowerIdAndFollowedTrueOrderByChangedAtDesc(String followerId, Pageable pageable);
+public interface PlayerFollowJpaRepository extends JpaRepository<PlayerFollowJpaEntity, PlayerFollowKey>, JpaSpecificationExecutor<PlayerFollowJpaEntity> {
 
-    Page<PlayerFollowEntity> findByFollowedIdAndFollowedTrueOrderByChangedAtDesc(String followedId, Pageable pageable);
+    List<PlayerFollowJpaEntity> findByFollowerIdOrFollowedId(String followerId, String followedId);
+
+    void deleteByFollowerIdOrFollowedId(String followerId, String followedId);
 }

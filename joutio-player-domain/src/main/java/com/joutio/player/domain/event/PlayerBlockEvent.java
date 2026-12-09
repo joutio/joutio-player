@@ -1,5 +1,8 @@
 package com.joutio.player.domain.event;
 
+import com.joutio.player.domain.identifier.PlayerIdentifier;
+import org.jmolecules.event.types.DomainEvent;
+
 import java.time.Instant;
 
 /**
@@ -7,15 +10,17 @@ import java.time.Instant;
  * être apparié à l'autre) : {@code PlayerBlockedEvent} retire les abonnements entre les deux (player) et annule leurs
  * salles ouvertes (matchmaking).
  */
-public sealed interface PlayerBlockEvent {
+public sealed interface PlayerBlockEvent extends DomainEvent {
 
-    String blockerId();
+    PlayerIdentifier blockerId();
 
-    String blockedId();
+    PlayerIdentifier blockedId();
 
-    record PlayerBlockedEvent(String blockerId, String blockedId, Instant blockedAt) implements PlayerBlockEvent {
+    record PlayerBlockedEvent(PlayerIdentifier blockerId, PlayerIdentifier blockedId, Instant blockedAt)
+            implements PlayerBlockEvent {
     }
 
-    record PlayerUnblockedEvent(String blockerId, String blockedId, Instant unblockedAt) implements PlayerBlockEvent {
+    record PlayerUnblockedEvent(PlayerIdentifier blockerId, PlayerIdentifier blockedId, Instant unblockedAt)
+            implements PlayerBlockEvent {
     }
 }

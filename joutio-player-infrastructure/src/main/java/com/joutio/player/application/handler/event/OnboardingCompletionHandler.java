@@ -1,14 +1,13 @@
 package com.joutio.player.application.handler.event;
 
+import com.joutio.player.domain.command.PlayerSettingsCommand.CompleteOnboardingCommand;
+import com.joutio.player.domain.identifier.PlayerIdentifier;
 import com.joutio.game.domain.event.GameEvent;
 import com.joutio.microservice.core.domain.constant.JoutioConstants;
-import com.joutio.player.domain.command.PlayerSettingsCommand.CompleteOnboardingCommand;
 import org.axonframework.commandhandling.gateway.CommandGateway;
 import org.axonframework.config.ProcessingGroup;
 import org.axonframework.eventhandling.EventHandler;
 import org.springframework.stereotype.Component;
-
-import java.util.stream.Stream;
 
 /**
  * La première partie humaine terminée vaut onboarding implicite : un joueur invité dans une salle privée a joué avant
@@ -30,11 +29,16 @@ public class OnboardingCompletionHandler {
         if (isBot(event.player1Id()) || isBot(event.player2Id())) {
             return;
         }
-        Stream.of(event.player1Id(), event.player2Id()).forEach(userId ->
-                commandGateway.send(CompleteOnboardingCommand.of(userId, event.endedAt())));
+        complete(event.player1Id(), event);
+        complete(event.player2Id(), event);
     }
 
-    private static boolean isBot(String userId) {
-        return userId == null || JoutioConstants.SYSTEM_USER_ID.equals(userId);
+    private void complete(com.joutio.game.domain.identifier.PlayerIdentifier player, GameEvent.GameEndedEvent event) {
+        PlayerIdentifier playerId = new PlayerIdentifier(player.value());
+        commandGateway.send(CompleteOnboardingCommand.of(playerId, event.endedAt()));
+    }
+
+    private static boolean isBot(com.joutio.game.domain.identifier.PlayerIdentifier player) {
+        return JoutioConstants.SYSTEM_USER_ID.equals(player.value());
     }
 }

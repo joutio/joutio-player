@@ -2,115 +2,168 @@ package com.joutio.player.domain.aggregate;
 
 import com.joutio.player.domain.command.PlayerSettingsCommand;
 import com.joutio.player.domain.event.PlayerSettingsEvent;
-import com.joutio.player.domain.exception.ProfileProblems;
-import com.joutio.player.domain.model.PlayerSettings;
-import com.joutio.player.domain.model.PlayerSettingsPatch;
+import com.joutio.player.domain.exception.PlayerProfileProblems;
+import com.joutio.player.domain.identifier.PlayerIdentifier;
+import com.joutio.player.domain.identifier.PlayerSettingsIdentifier;
 import com.joutio.player.domain.model.ProfileRules;
+import com.joutio.microservice.core.domain.model.i18n.Language;
 import org.axonframework.commandhandling.CommandHandler;
 import org.axonframework.eventsourcing.EventSourcingHandler;
-import org.axonframework.modelling.command.AggregateCreationPolicy;
 import org.axonframework.modelling.command.AggregateIdentifier;
+import org.axonframework.modelling.command.AggregateCreationPolicy;
 import org.axonframework.modelling.command.AggregateLifecycle;
 import org.axonframework.modelling.command.CreationPolicy;
 import org.axonframework.spring.stereotype.Aggregate;
+import org.jmolecules.ddd.types.AggregateRoot;
 
-import java.time.Instant;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 
 /**
- * Les réglages privés d'un joueur ({@code settings:<userId>}) : langue, centres d'intérêt, entraînement automatique,
- * fin du parcours d'accueil. Créé au premier réglage (valeurs par défaut avant) ; chaque changement émet les réglages
- * entiers,
- * à la version de leur événement.
+ * Les réglages privés d'un joueur ({@code settings:<joueur>}) : langue, centres d'intérêt, entraînement automatique,
+ * fin du parcours d'accueil. Créé au premier réglage, sur les valeurs par défaut ; un fait par réglage qui change.
  */
 @Aggregate
-public class PlayerSettingsAggregate {
+public class PlayerSettingsAggregate implements AggregateRoot<PlayerSettingsAggregate, PlayerSettingsIdentifier> {
 
     @AggregateIdentifier
-    private String settingsId;
-    private PlayerSettings settings;
+    private PlayerSettingsIdentifier settingsId;
+    private Language language = ProfileRules.DEFAULT_LANGUAGE;
+    private List<String> interests = List.of();
+    private boolean autoTrainOnTimeout = ProfileRules.DEFAULT_AUTO_TRAIN_ON_TIMEOUT;
+    private boolean onboardingCompleted;
 
     protected PlayerSettingsAggregate() {
     }
 
-    @CommandHandler
-    @CreationPolicy(AggregateCreationPolicy.CREATE_IF_MISSING)
-    public void handle(PlayerSettingsCommand.EditPlayerSettingsCommand command) {
-        if (!command.userId().equals(command.requestedBy())) {
-            throw new ProfileProblems.ProfileNotOwnerProblem(command.userId(), command.requestedBy());
-        }
-        PlayerSettingsPatch patch = command.patch();
-        PlayerSettings state = current(command.userId());
-        PlayerSettings next = new PlayerSettings(
-                command.userId(),
-                patch.language() == null ? state.language() : patch.language(),
-                patch.interests() == null ? state.interests() : validInterests(command.userId(), patch.interests()),
-                patch.autoTrainOnTimeout() == null ? state.autoTrainOnTimeout() : patch.autoTrainOnTimeout(),
-                state.onboardingCompletedAt(),
-                state.version());
-        change(next);
+    @Override
+    public PlayerSettingsIdentifier getId() {
+        return settingsId;
     }
 
+    @CommandHandler
+    @CreationPolicy(AggregateCreationPolicy.CREATE_IF_MISSING)
+    public void handle(PlayerSettingsCommand.UpdatePlayerLanguageCommand command) {
+        requireOwner(command.playerId(), command.requestedBy());
+        if (command.language() == language) {
+            return;
+        }
+        AggregateLifecycle.apply(new PlayerSettingsEvent.PlayerLanguageUpdatedEvent(
+                command.playerId(),
+                command.language(),
+                command.updatedAt()));
+    }
+
+    @CommandHandler
+    @CreationPolicy(AggregateCreationPolicy.CREATE_IF_MISSING)
+    public void handle(PlayerSettingsCommand.UpdatePlayerInterestsCommand command) {
+        requireOwner(command.playerId(), command.requestedBy());
+        List<String> nextInterests = validInterests(command.playerId(), command.interests());
+        if (nextInterests.equals(interests)) {
+            return;
+        }
+        AggregateLifecycle.apply(new PlayerSettingsEvent.PlayerInterestsUpdatedEvent(
+                command.playerId(),
+                nextInterests,
+                command.updatedAt()));
+    }
+
+    @CommandHandler
+    @CreationPolicy(AggregateCreationPolicy.CREATE_IF_MISSING)
+    public void handle(PlayerSettingsCommand.UpdatePlayerAutoTrainCommand command) {
+        requireOwner(command.playerId(), command.requestedBy());
+        if (command.autoTrainOnTimeout() == autoTrainOnTimeout) {
+            return;
+        }
+        AggregateLifecycle.apply(new PlayerSettingsEvent.PlayerAutoTrainUpdatedEvent(
+                command.playerId(),
+                command.autoTrainOnTimeout(),
+                command.updatedAt()));
+    }
+
+    /** Idempotente : le parcours d'accueil ne s'achève qu'une fois. */
     @CommandHandler
     @CreationPolicy(AggregateCreationPolicy.CREATE_IF_MISSING)
     public void handle(PlayerSettingsCommand.CompleteOnboardingCommand command) {
-        PlayerSettings state = current(command.userId());
-        if (state.onboardingCompletedAt() != null) {
+        if (onboardingCompleted) {
             return;
         }
-        change(new PlayerSettings(state.userId(), state.language(), state.interests(),
-                state.autoTrainOnTimeout(), command.completedAt(), state.version()));
+        AggregateLifecycle.apply(new PlayerSettingsEvent.PlayerOnboardingCompletedEvent(
+                command.playerId(),
+                command.completedAt()));
     }
 
     @EventSourcingHandler
-    void on(PlayerSettingsEvent.PlayerSettingsChangedEvent event) {
-        this.settingsId = PlayerSettingsCommand.settingsId(event.userId());
-        this.settings = event.settings();
+    void on(PlayerSettingsEvent.PlayerLanguageUpdatedEvent event) {
+        identify(event);
+        this.language = event.language();
     }
 
-    private PlayerSettings current(String userId) {
-        return settings == null ? PlayerSettings.defaults(userId) : settings;
+    @EventSourcingHandler
+    void on(PlayerSettingsEvent.PlayerInterestsUpdatedEvent event) {
+        identify(event);
+        this.interests = event.interests();
     }
 
-    /** Séquence du prochain événement : la version qu'il porte, quel que soit l'historique. */
-    private static long nextVersion() {
-        Long current = AggregateLifecycle.getVersion();
-        return current == null ? 0 : current + 1;
+    @EventSourcingHandler
+    void on(PlayerSettingsEvent.PlayerAutoTrainUpdatedEvent event) {
+        identify(event);
+        this.autoTrainOnTimeout = event.autoTrainOnTimeout();
     }
 
-    /** Émet les réglages s'ils changent, à la version de leur événement. */
-    private void change(PlayerSettings next) {
-        if (!next.equals(current(next.userId()))) {
-            AggregateLifecycle.apply(new PlayerSettingsEvent.PlayerSettingsChangedEvent(next.userId(),
-                    new PlayerSettings(next.userId(), next.language(), next.interests(), next.autoTrainOnTimeout(),
-                            next.onboardingCompletedAt(), nextVersion()),
-                    Instant.now()));
+    @EventSourcingHandler
+    void on(PlayerSettingsEvent.PlayerOnboardingCompletedEvent event) {
+        identify(event);
+        this.onboardingCompleted = true;
+    }
+
+    private static void requireOwner(PlayerIdentifier playerId, PlayerIdentifier requestedBy) {
+        if (!playerId.equals(requestedBy)) {
+            throw new PlayerProfileProblems.ProfileNotOwnerProblem(playerId, requestedBy);
         }
+    }
+
+    /** N'importe quel fait peut être le premier : chacun pose l'identifiant. */
+    private void identify(PlayerSettingsEvent event) {
+        this.settingsId = PlayerSettingsIdentifier.of(event.playerId());
     }
 
     /**
      * Codes canoniques en majuscules, sans doublon, {@link ProfileRules#MAX_INTERESTS} au plus. L'appartenance à
      * {@code TopicCategory} est vérifiée par le BFF : player ne dépend pas de theme.
      */
-    private static List<String> validInterests(String userId, List<String> interests) {
-        if (interests.size() > ProfileRules.MAX_INTERESTS) {
-            throw new ProfileProblems.InvalidInterestsProblem(userId,
+    private static List<String> validInterests(PlayerIdentifier playerId, List<String> candidates) {
+        if (candidates.size() > ProfileRules.MAX_INTERESTS) {
+            throw new PlayerProfileProblems.InvalidInterestsProblem(
+                    playerId,
                     "At most " + ProfileRules.MAX_INTERESTS + " interests are allowed");
         }
         LinkedHashSet<String> unique = new LinkedHashSet<>();
-        for (String raw : interests) {
-            String code = raw == null ? "" : raw.trim().toUpperCase(Locale.ROOT);
-            if (code.isEmpty() || code.length() > ProfileRules.MAX_INTEREST_CODE_LENGTH
-                    || !ProfileRules.INTEREST_CODE_PATTERN.matcher(code).matches()) {
-                throw new ProfileProblems.InvalidInterestsProblem(userId,
+        for (String raw : candidates) {
+            String code = canonicalInterest(raw);
+            if (!isValidInterest(code)) {
+                throw new PlayerProfileProblems.InvalidInterestsProblem(
+                        playerId,
                         "Interest code must be an uppercase category code");
             }
             if (!unique.add(code)) {
-                throw new ProfileProblems.InvalidInterestsProblem(userId, "Interest codes must be unique");
+                throw new PlayerProfileProblems.InvalidInterestsProblem(playerId, "Interest codes must be unique");
             }
         }
         return List.copyOf(unique);
+    }
+
+    private static String canonicalInterest(String raw) {
+        if (raw == null) {
+            return "";
+        }
+        return raw.trim().toUpperCase(Locale.ROOT);
+    }
+
+    private static boolean isValidInterest(String code) {
+        return !code.isEmpty()
+                && code.length() <= ProfileRules.MAX_INTEREST_CODE_LENGTH
+                && ProfileRules.INTEREST_CODE_PATTERN.matcher(code).matches();
     }
 }

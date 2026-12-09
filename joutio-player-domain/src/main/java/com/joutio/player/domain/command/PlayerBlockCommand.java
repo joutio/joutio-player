@@ -1,30 +1,43 @@
 package com.joutio.player.domain.command;
 
+import com.joutio.player.domain.identifier.PlayerBlockIdentifier;
+import com.joutio.player.domain.identifier.PlayerIdentifier;
 import org.axonframework.modelling.command.TargetAggregateIdentifier;
 
-/**
- * Bloquer un joueur ou le débloquer. Le blocage est identifié par {@code block:blockerId:blockedId}
- * ({@link #blockId}) : le BFF pose le joueur authentifié en {@code blockerId}.
- */
-public interface PlayerBlockCommand {
+import java.time.Instant;
 
-    static String blockId(String blockerId, String blockedId) {
-        return "block:" + blockerId + ":" + blockedId;
-    }
+/** Bloquer un joueur ou le débloquer ; le BFF pose le joueur authentifié en {@code blockerId}. */
+public sealed interface PlayerBlockCommand {
 
-    record BlockPlayerCommand(@TargetAggregateIdentifier String blockId, String blockerId, String blockedId)
-            implements PlayerBlockCommand {
+    record BlockPlayerCommand(@TargetAggregateIdentifier PlayerBlockIdentifier blockId,
+                              PlayerIdentifier blockerId,
+                              PlayerIdentifier blockedId,
+                              Instant blockedAt) implements PlayerBlockCommand {
 
-        public static BlockPlayerCommand of(String blockerId, String blockedId) {
-            return new BlockPlayerCommand(PlayerBlockCommand.blockId(blockerId, blockedId), blockerId, blockedId);
+        public static BlockPlayerCommand of(PlayerIdentifier blockerId,
+                                            PlayerIdentifier blockedId,
+                                            Instant blockedAt) {
+            return new BlockPlayerCommand(
+                    PlayerBlockIdentifier.between(blockerId, blockedId),
+                    blockerId,
+                    blockedId,
+                    blockedAt);
         }
     }
 
-    record UnblockPlayerCommand(@TargetAggregateIdentifier String blockId, String blockerId, String blockedId)
-            implements PlayerBlockCommand {
+    record UnblockPlayerCommand(@TargetAggregateIdentifier PlayerBlockIdentifier blockId,
+                                PlayerIdentifier blockerId,
+                                PlayerIdentifier blockedId,
+                                Instant unblockedAt) implements PlayerBlockCommand {
 
-        public static UnblockPlayerCommand of(String blockerId, String blockedId) {
-            return new UnblockPlayerCommand(PlayerBlockCommand.blockId(blockerId, blockedId), blockerId, blockedId);
+        public static UnblockPlayerCommand of(PlayerIdentifier blockerId,
+                                              PlayerIdentifier blockedId,
+                                              Instant unblockedAt) {
+            return new UnblockPlayerCommand(
+                    PlayerBlockIdentifier.between(blockerId, blockedId),
+                    blockerId,
+                    blockedId,
+                    unblockedAt);
         }
     }
 }

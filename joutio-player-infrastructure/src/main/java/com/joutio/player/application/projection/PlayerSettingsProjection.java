@@ -1,9 +1,11 @@
 package com.joutio.player.application.projection;
 
-import com.joutio.microservice.core.domain.model.event.EventEnvelope;
 import com.joutio.player.domain.event.PlayerSettingsEvent;
+import com.joutio.player.domain.identifier.PlayerSettingsIdentifier;
 import com.joutio.player.domain.port.out.ProfileRepositoryPort;
-import com.joutio.player.domain.query.ProfileQuery;
+import com.joutio.player.domain.query.PlayerSettings;
+import com.joutio.player.domain.query.ProfileQuery.GetProfileSettingsQuery;
+import com.joutio.microservice.core.domain.model.event.EventEnvelope;
 import org.axonframework.config.ProcessingGroup;
 import org.axonframework.eventhandling.EventHandler;
 import org.axonframework.eventhandling.SequenceNumber;
@@ -11,29 +13,33 @@ import org.axonframework.eventhandling.Timestamp;
 import org.axonframework.queryhandling.QueryUpdateEmitter;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
+
 import java.time.Instant;
 
 /**
- * Read model des réglages privés ({@code player_settings}) : l'événement porte les réglages entiers, à leur version,
- * écrits tels quels puis émis à {@link ProfileQuery.GetProfileSettingsQuery} en {@link EventEnvelope}.
+ * Read model des réglages ({@code player_settings}), construit depuis leurs faits sur les valeurs par défaut, puis
+ * émis à {@link GetProfileSettingsQuery}.
  */
 @Component
 @ProcessingGroup("player-settings-projection")
 public class PlayerSettingsProjection {
 
-    private final ProfileRepositoryPort profiles;
+    private final ProfileRepositoryPort settings;
     private final QueryUpdateEmitter emitter;
 
-    public PlayerSettingsProjection(ProfileRepositoryPort profiles, QueryUpdateEmitter emitter) {
-        this.profiles = profiles;
+    public PlayerSettingsProjection(ProfileRepositoryPort settings, QueryUpdateEmitter emitter) {
+        this.settings = settings;
         this.emitter = emitter;
     }
 
     @EventHandler
     @Transactional
     public void on(PlayerSettingsEvent event, @SequenceNumber long sequence, @Timestamp Instant at) {
-        profiles.saveSettings(event.settings());
-        emitter.emit(ProfileQuery.GetProfileSettingsQuery.class, query -> query.userId().equals(event.userId()),
-                EventEnvelope.of(event.userId(), sequence, at, event));
+        PlayerSettings current = settings.findSettings(event.playerId())
+                .orElseGet(() -> PlayerSettings.defaults(event.playerId()));
+        settings.saveSettings(current.apply(event, sequence));
+        String settingsId = PlayerSettingsIdentifier.of(event.playerId()).value();
+        EventEnvelope envelope = EventEnvelope.of(settingsId, sequence, at, event);
+        emitter.emit(GetProfileSettingsQuery.class, query -> query.playerId().equals(event.playerId()), envelope);
     }
 }

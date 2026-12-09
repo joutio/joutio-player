@@ -1,12 +1,22 @@
 package com.joutio.player.domain.port.out;
 
-import com.joutio.player.domain.model.PlayerPopularity;
+import com.joutio.player.domain.identifier.PlayerIdentifier;
+import com.joutio.player.domain.query.PlayerPopularity;
+import org.jmolecules.architecture.hexagonal.SecondaryPort;
+
 import java.util.Optional;
 
-/** Port sortant - read model de la popularité des joueurs ({@code player_popularity}). */
+/** Read model de la popularité des joueurs ({@code player_popularity}), versionné par ligne. */
+@SecondaryPort
 public interface PlayerPopularityRepositoryPort {
 
-    void save(PlayerPopularity popularity);
+    /** Écrit la popularité et la renvoie à sa nouvelle version. */
+    PlayerPopularity save(PlayerPopularity popularity);
 
-    Optional<PlayerPopularity> find(String userId);
+    Optional<PlayerPopularity> find(PlayerIdentifier playerId);
+
+    void delete(PlayerIdentifier playerId);
+
+    /** Efface toutes les popularités (remise à zéro de la projection des suivis). */
+    void deleteAll();
 }

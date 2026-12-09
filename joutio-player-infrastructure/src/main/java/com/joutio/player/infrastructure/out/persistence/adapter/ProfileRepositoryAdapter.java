@@ -1,22 +1,27 @@
 package com.joutio.player.infrastructure.out.persistence.adapter;
 
-import com.joutio.microservice.core.domain.model.i18n.Language;
-import com.joutio.player.domain.model.ImageReferenceCount;
-import com.joutio.player.domain.model.PlayerProfile;
-import com.joutio.player.domain.model.PlayerSettings;
+import com.joutio.player.domain.identifier.PlayerIdentifier;
+import com.joutio.player.domain.identifier.TopicIdentifier;
+import com.joutio.player.domain.model.EquippedTitle;
 import com.joutio.player.domain.port.out.ProfileRepositoryPort;
-import com.joutio.player.infrastructure.out.persistence.entity.PlayerProfileEntity;
-import com.joutio.player.infrastructure.out.persistence.entity.PlayerSettingsEntity;
+import com.joutio.player.domain.query.PlayerProfile;
+import com.joutio.player.domain.query.PlayerSettings;
+import com.joutio.player.infrastructure.out.persistence.entity.PlayerProfileJpaEntity;
+import com.joutio.player.infrastructure.out.persistence.entity.PlayerSettingsJpaEntity;
 import com.joutio.player.infrastructure.out.persistence.repository.PlayerProfileJpaRepository;
 import com.joutio.player.infrastructure.out.persistence.repository.PlayerSettingsJpaRepository;
+import com.joutio.microservice.core.domain.model.i18n.Language;
+import org.jmolecules.architecture.hexagonal.SecondaryAdapter;
 import org.springframework.data.domain.Limit;
 import org.springframework.stereotype.Component;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.util.Arrays;
 import java.util.List;
 import java.util.Optional;
 
 @Component
+@SecondaryAdapter
 public class ProfileRepositoryAdapter implements ProfileRepositoryPort {
 
     private final PlayerProfileJpaRepository profiles;
@@ -28,25 +33,32 @@ public class ProfileRepositoryAdapter implements ProfileRepositoryPort {
     }
 
     @Override
+    @Transactional
     public void saveProfile(PlayerProfile profile) {
-        PlayerProfileEntity entity = new PlayerProfileEntity();
-        entity.setUserId(profile.userId());
+        PlayerProfileJpaEntity entity = new PlayerProfileJpaEntity();
+        entity.setPlayerId(profile.playerId().value());
         entity.setPseudonym(profile.pseudonym());
         entity.setAvatarOptions(profile.avatarOptions());
         entity.setBio(profile.bio());
         entity.setCountry(profile.country());
         entity.setBannerUrl(profile.bannerUrl());
-        entity.setEquippedTitle(profile.equippedTitle());
+        EquippedTitle title = profile.equippedTitle();
+        if (title != null) {
+            entity.setEquippedTitleTopicId(title.topicId().value());
+            entity.setEquippedTitleTier(title.tier());
+        }
         entity.setVersion(profile.version());
         profiles.save(entity);
     }
 
     @Override
-    public Optional<PlayerProfile> findProfile(String userId) {
-        return profiles.findById(userId).map(ProfileRepositoryAdapter::toProfile);
+    @Transactional(readOnly = true)
+    public Optional<PlayerProfile> findProfile(PlayerIdentifier playerId) {
+        return profiles.findById(playerId.value()).map(ProfileRepositoryAdapter::toProfile);
     }
 
     @Override
+    @Transactional(readOnly = true)
     public List<PlayerProfile> findSuggestions(String nameQuery, int limit) {
         return profiles.findByPseudonymContainingIgnoreCaseOrderByPseudonymAsc(nameQuery, Limit.of(limit)).stream()
                 .map(ProfileRepositoryAdapter::toProfile)
@@ -54,16 +66,16 @@ public class ProfileRepositoryAdapter implements ProfileRepositoryPort {
     }
 
     @Override
-    public List<ImageReferenceCount> countReferencesByBannerUrls(List<String> imageUrls) {
-        return imageUrls.isEmpty() ? List.of() : profiles.countByBannerUrlIn(imageUrls).stream()
-                .map(row -> new ImageReferenceCount((String) row[0], ((Number) row[1]).longValue()))
-                .toList();
+    @Transactional(readOnly = true)
+    public long countBannerReferences(String bannerUrl) {
+        return profiles.countByBannerUrl(bannerUrl);
     }
 
     @Override
+    @Transactional
     public void saveSettings(PlayerSettings value) {
-        PlayerSettingsEntity entity = new PlayerSettingsEntity();
-        entity.setUserId(value.userId());
+        PlayerSettingsJpaEntity entity = new PlayerSettingsJpaEntity();
+        entity.setPlayerId(value.playerId().value());
         entity.setLanguage(value.language().code());
         entity.setInterests(String.join(",", value.interests()));
         entity.setAutoTrainOnTimeout(value.autoTrainOnTimeout());
@@ -73,19 +85,45 @@ public class ProfileRepositoryAdapter implements ProfileRepositoryPort {
     }
 
     @Override
-    public Optional<PlayerSettings> findSettings(String userId) {
-        return settings.findById(userId).map(entity -> new PlayerSettings(
-                entity.getUserId(),
-                Language.fromCode(entity.getLanguage()),
-                entity.getInterests().isEmpty() ? List.of() : Arrays.asList(entity.getInterests().split(",")),
-                entity.isAutoTrainOnTimeout(),
-                entity.getOnboardingCompletedAt(),
-                entity.getVersion()));
+    @Transactional(readOnly = true)
+    public Optional<PlayerSettings> findSettings(PlayerIdentifier playerId) {
+        return settings.findById(playerId.value()).map(ProfileRepositoryAdapter::toSettings);
     }
 
-    private static PlayerProfile toProfile(PlayerProfileEntity entity) {
-        return new PlayerProfile(entity.getUserId(), entity.getPseudonym(), entity.getAvatarOptions(),
-                entity.getBio(), entity.getCountry(), entity.getBannerUrl(), entity.getEquippedTitle(),
+    @Override
+    @Transactional
+    public void delete(PlayerIdentifier playerId) {
+        profiles.deleteById(playerId.value());
+        settings.deleteById(playerId.value());
+    }
+
+    private static PlayerProfile toProfile(PlayerProfileJpaEntity entity) {
+        EquippedTitle title = null;
+        if (entity.getEquippedTitleTopicId() != null) {
+            title = new EquippedTitle(new TopicIdentifier(entity.getEquippedTitleTopicId()), entity.getEquippedTitleTier());
+        }
+        return new PlayerProfile(
+                new PlayerIdentifier(entity.getPlayerId()),
+                entity.getPseudonym(),
+                entity.getAvatarOptions(),
+                entity.getBio(),
+                entity.getCountry(),
+                entity.getBannerUrl(),
+                title,
+                entity.getVersion());
+    }
+
+    private static PlayerSettings toSettings(PlayerSettingsJpaEntity entity) {
+        List<String> interests = List.of();
+        if (!entity.getInterests().isEmpty()) {
+            interests = Arrays.asList(entity.getInterests().split(","));
+        }
+        return new PlayerSettings(
+                new PlayerIdentifier(entity.getPlayerId()),
+                Language.fromCode(entity.getLanguage()),
+                interests,
+                entity.isAutoTrainOnTimeout(),
+                entity.getOnboardingCompletedAt(),
                 entity.getVersion());
     }
 }

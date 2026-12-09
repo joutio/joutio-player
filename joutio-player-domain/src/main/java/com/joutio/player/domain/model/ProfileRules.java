@@ -36,14 +36,8 @@ public final class ProfileRules {
     /** URL externe de la bannière de profil (image panoramique, http/https). */
     public static final int MAX_BANNER_URL_LENGTH = 1024;
 
-    /** Longueur maximale de la clé du titre porté. */
-    public static final int MAX_EQUIPPED_TITLE_LENGTH = 128;
-
-    /**
-     * Forme de la clé du titre porté : {@code topicId:TIER}. Le palier et l'appartenance du titre sont vérifiés par
-     * l'appelant sur les titres débloqués de progression.
-     */
-    public static final java.util.regex.Pattern EQUIPPED_TITLE_KEY = java.util.regex.Pattern.compile(".+:[A-Z_]+");
+    /** Forme d'un palier de titre ({@code OR}, {@code PLATINE}…). */
+    public static final Pattern TITLE_TIER_PATTERN = Pattern.compile("^[A-Z][A-Z_]{0,31}$");
 
     /** Nombre maximum de centres d'intérêt persistés (le premier est l'univers principal). */
     public static final int MAX_INTERESTS = 3;

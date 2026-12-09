@@ -1,7 +1,7 @@
 # AGENTS.md — joutio-player
 
 Le contexte joueur ([ADR 0003](../../docs/backend/decisions/0003-decoupage-joueur-progression.md)) : profil public
-(source d'existence et du pseudonyme), réglages privés, **présence**, suivis de joueurs et blocages. Package
+(source d'existence et du pseudonyme), réglages privés, **présence**, suivis de joueurs et de sujets, blocages. Package
 `com.joutio.player`, base `joutio_player`, port local 8088 (gRPC 18088). Service headless : le BFF l'interroge par le
 bus. La progression (XP, Elo, badges, titres, récompenses) est chez `joutio-progression`.
 
@@ -10,30 +10,37 @@ Lire : `../../AGENTS.md`, [`docs/backend/`](../../docs/backend/hexagonal.md), ex
 
 ## Agrégats
 
-Un agrégat par notion, ids préfixés, chaque événement porte l'**état entier** après le changement. Le profil et les
-réglages portent aussi leur `version` : la séquence de leur événement (`AggregateLifecycle.getVersion()`), si bien que
-le record de l'événement est celui que sert la requête.
+Service au [standard](../../docs/backend/standard-service.md) (ADR 0004) : agrégats à l'état minimal de leurs invariants
+(jamais le record servi), un fait par changement, ids typés (`domain/identifier`) et préfixés dans l'event store.
+Les commandes portent l'heure ; une commande par champ, jamais de correctif.
 
-| Agrégat (id) | Porte | Commandes → événements |
-|---|---|---|
-| `PlayerProfileAggregate` (`profile:<userId>`) | `PlayerProfile` : pseudonyme, avatar, bio, pays (ISO alpha-2), bannière, titre porté | `CreatePlayerProfileCommand` (idempotente) → `PlayerProfileCreatedEvent` ; `EditPlayerProfileCommand(correctif)` → `PlayerProfileChangedEvent` |
-| `PlayerSettingsAggregate` (`settings:<userId>`) | `PlayerSettings` : langue, centres d'intérêt (0–3), entraînement auto, fin d'onboarding | `EditPlayerSettingsCommand(correctif)`, `CompleteOnboardingCommand` → `PlayerSettingsChangedEvent` |
-| `PlayerFollowAggregate` (`follow:<suiveur>:<suivi>`) | suivi actif ou non | `FollowPlayerCommand`, `UnfollowPlayerCommand` → `PlayerFollowedEvent`, `PlayerUnfollowedEvent` |
-| `PlayerBlockAggregate` (`block:<bloqueur>:<bloqué>`) | blocage actif ou non | `BlockPlayerCommand`, `UnblockPlayerCommand` → `PlayerBlockedEvent`, `PlayerUnblockedEvent` |
-| `PlayerPopularityAggregate` (`popularity:<userId>`) | abonnés et abonnements comptés (`PlayerPopularityPolicy`, `@DisallowReplay`, sur les suivis) | `CountPlayerFollowerCommand`, `CountFollowedPlayerCommand` (idempotentes, chacune nomme sa source) → `PlayerPopularityChangedEvent` (état entier) |
+| Agrégat (id) | Commandes → faits |
+|---|---|
+| `PlayerProfileAggregate` (`profile:<joueur>`) | `CreatePlayerProfileCommand` (idempotente) → `PlayerProfileCreatedEvent` ; `UpdatePlayer{Pseudonym,Avatar,Bio,Country,Banner,EquippedTitle}Command` → `Player{Pseudonym,Avatar,Bio,Country,Banner,EquippedTitle}UpdatedEvent` |
+| `PlayerSettingsAggregate` (`settings:<joueur>`) | `UpdatePlayer{Language,Interests,AutoTrain}Command` → `Player{Language,Interests,AutoTrain}UpdatedEvent` ; `CompleteOnboardingCommand` → `PlayerOnboardingCompletedEvent` |
+| `PlayerFollowAggregate` (`follow:<suiveur>:<suivi>`) | `FollowPlayerCommand`, `UnfollowPlayerCommand` → `PlayerFollowedEvent`, `PlayerUnfollowedEvent` |
+| `PlayerBlockAggregate` (`block:<bloqueur>:<bloqué>`) | `BlockPlayerCommand`, `UnblockPlayerCommand` → `PlayerBlockedEvent`, `PlayerUnblockedEvent` |
+| `PlayerTopicFollowAggregate` (`topic-follow:<joueur>:<sujet>`) | `FollowTopicCommand`, `UnfollowTopicCommand` → `TopicFollowedEvent`, `TopicUnfollowedEvent` (theme en compte la popularité du sujet) |
+| `PlayerPresenceAggregate` (`presence:<joueur>`, connexions en `PlayerConnectionEntity`, cache `playerPresenceAggregateCache`) | `ConnectPlayerCommand`, `DisconnectPlayerCommand` (BFF) → `PlayerConnectedEvent`, `PlayerDisconnectedEvent` ; `StartPlayerGameCommand`, `EndPlayerGameCommand` (parties) ; passages de statut `PlayerWentOnlineEvent`, `PlayerWentInGameEvent`, `PlayerWentOutOfGameEvent`, `PlayerWentOfflineEvent` |
 
-- **Correctif** : un champ `null` reste inchangé, une chaîne vide efface un champ facultatif (le pseudonyme ne
-  s'efface pas). Aucun événement si l'état ne change pas. Seul le joueur modifie son profil et ses réglages
-  (`requestedBy`).
-- **Pseudonyme** : 3–20 caractères `[A-Za-z][A-Za-z0-9_]*`, unique sans tenir compte de la casse (table
-  `pseudonym_claim`, `PseudonymClaimPort` injecté dans le handler). Pseudonyme initial : `PseudonymGenerator`
-  (déterministe), d'autres tirages s'il est pris, puis `Player_<suffixe>`.
-- **Titre porté** : la forme `topicId:TIER` est vérifiée ici ; le titre réellement débloqué est vérifié par le BFF
-  (progression). **Centres d'intérêt** : forme `[A-Z][A-Z_]*` ici, appartenance à `TopicCategory` vérifiée par le BFF.
-- **Suivi et blocage** : idempotents, sans course (non destructifs). Se suivre ou se bloquer soi-même est refusé
-  (`RelationProblems`). L'existence de la cible n'est pas vérifiée. Un blocage retire les suivis dans les deux sens
-  (`BlockUnfollowHandler`) ; le BFF refuse défi, suivi et salon entre deux joueurs en relation de blocage, matchmaking
-  annule leurs salles ouvertes.
+- **Aucun fait si rien ne change.** Seul le joueur modifie son profil et ses réglages (`requestedBy`,
+  `ProfileNotOwnerProblem`). Effacer : `null` ou chaîne vide (avatar par défaut, bio, pays, bannière, titre).
+- **Pseudonyme** : 3–20 caractères `[A-Za-z][A-Za-z0-9_]*`, unique sans tenir compte de la casse. Règle ensembliste hors
+  de l'agrégat : `PlayerProfileCommandHandler` (application) traite la création et `UpdatePlayerPseudonymCommand`,
+  réserve la clé (`PseudonymClaimPort`, table `pseudonym_claim`, transaction propre), appelle l'agrégat par son
+  `Repository`, puis rend la nouvelle clé si l'agrégat refuse ou l'ancienne s'il accepte. Pseudonyme initial :
+  `PseudonymGenerator` (déterministe), d'autres tirages s'il est pris, puis `Player_<suffixe>`.
+- **Titre porté** : valeur `EquippedTitle(topicId, tier)`, sans libellé (le client compose « palier · sujet » dans la
+  langue du lecteur). Player vérifie la forme du palier ; le BFF vérifie le titre débloqué chez progression.
+  **Centres d'intérêt** : forme `[A-Z][A-Z_]*` ici, appartenance à `TopicCategory` vérifiée par le BFF.
+- **Suivis et blocage** : idempotents, non destructifs. Se suivre ou se bloquer soi-même est refusé
+  (`PlayerRelationProblems`). L'existence de la cible n'est pas vérifiée. Un blocage retire les suivis dans les deux
+  sens (`BlockUnfollowHandler`) ; le BFF refuse défi, suivi et salon entre deux joueurs en relation de blocage,
+  matchmaking annule leurs salles ouvertes.
+- **Présence** : pilotée par le BFF, seule surface websocket. Une connexion (appareil, onglet) met en ligne, la
+  fermeture de la dernière met hors ligne, sans délai de grâce ni balayeur côté player. `IN_GAME` suit les parties humaines
+  (`PlayerPresenceGameHandler` sur la création, la fin et l'annulation d'une partie). `PlayerWentOfflineEvent` clôt un
+  duel par forfait (game) et libère les salles (matchmaking).
 
 ## Flux
 
@@ -41,31 +48,30 @@ le record de l'événement est celui que sert la requête.
   `ProfileDataSeeder` garantit le profil du compte système.
 - **Onboarding** : la première partie humaine terminée vaut onboarding acquis (`OnboardingCompletionHandler` sur
   `GameEndedEvent` de game).
-- **Présence** (hors event store, ressource seule) : le BFF traduit les sessions STOMP en commandes
-  (`PresenceCommand`) ; bail de 30 s renouvelé par lot, purge des sessions d'une instance au démarrage, fermeture de la
-  dernière session → `offline_deadline_at` à +15 s, `PresenceOfflineSweeper` (5 s, `UPDATE` conditionnel) confirme et
-  publie `PlayerWentOfflineEvent` dans la même transaction (forfait chez game, salles chez matchmaking). `IN_GAME` vient des parties humaines en
-  cours (`PresenceGameHandler` sur la création et la fin d'une partie).
+- **Suppression de compte** (`AccountDeletionHandler`, par les ports) : profil, réglages, présence, suivis, blocages,
+  suivis de sujets, popularité et pseudonymes effacés, agrégats effacés de l'event store ; les joueurs encore reliés ne
+  le comptent plus (`PlayerPopularityService`).
 
-## Read models et ressources
+## Lectures
 
-Le `@QueryHandler` renvoie le record du domaine tel qu'il est stocké, `null` s'il n'existe pas ; la projection émet
-ensuite chaque événement du domaine en `EventEnvelope` ([ADR 0002](../../docs/backend/decisions/0002-vues-servies-bff-passerelle.md),
-avenant du 2026-12-03).
+Le `@QueryHandler` renvoie le record de `domain/query` (`@QueryModel`), `null` s'il n'existe pas ; la projection émet
+ensuite chaque fait en `EventEnvelope`, à sa séquence.
 
 | Projection (groupe) | Table | Ressource |
 |---|---|---|
-| `PlayerProfileProjection` (`player-profile-projection`) | `player_profile` | `profile` → `PlayerProfile`, puis `PlayerProfileEvent` |
-| `PlayerSettingsProjection` (`player-settings-projection`) | `player_settings` | `profile-settings` → `PlayerSettings` (valeurs par défaut à la version -1 avant tout réglage), puis `PlayerSettingsEvent` |
-| `RelationProjection` (`relation-projection`) | `player_follow`, `player_block` (une ligne par paire, gardée après la fin) | `player-follow` (`suiveur:suivi`) → `PlayerFollow`, `player-block` (`bloqueur:bloqué`) → `PlayerBlock`, puis leurs événements |
-| `PlayerPopularityProjection` (`relation-projection`) | `player_popularity` | `player-popularity` → `PlayerPopularity`, puis `PlayerPopularityEvent` |
-| `PresenceService` (hors event store) | `presence_entry`, `presence_session` | `presence` → `PlayerPresence` public (`ONLINE\|IN_GAME\|OFFLINE`, `lastSeenAt`), valeur entière à chaque changement de statut, version incrémentée atomiquement (`nextVersion`) |
+| `PlayerProfileProjection` (`player-profile-projection`) | `player_profile` | `profile` → `PlayerProfile` (`PlayerProfile.apply`), puis `PlayerProfileEvent` |
+| `PlayerSettingsProjection` (`player-settings-projection`) | `player_settings` | `profile-settings` → `PlayerSettings` (défauts à la version -1), puis `PlayerSettingsEvent` |
+| `RelationProjection` (`relation-projection`) | `player_follow`, `player_block`, `player_topic_follow` (une ligne par paire, gardée après la fin), `player_popularity` | `player-follow`, `player-block`, `topic-follow` et leurs faits ; `player-popularity` → `PlayerPopularity` (à zéro, version -1, sans ligne), puis `PlayerPopularityUpdatedEvent` à la version de la ligne (`@Version`) ; `@ResetHandler` efface tout avant un rejeu |
+| `PlayerPresenceProjection` (`player-presence-projection`) | `player_presence` (statut et partie en cours, jamais servie) | `presence` → `PlayerPresence` (hors ligne à la version -1), puis les passages de statut ; les faits de connexion ne sont pas émis |
 
-Autres lectures (`joutio-player-domain`) : `ProfileQuery` (`GetProfileSuggestionsQuery`,
-`CountImageReferencesQuery`, `CheckPseudonymAvailabilityQuery`), `RelationQuery` (`GetFollowsQuery` → `FollowPage` :
-ids dans l'ordre de suivi, `GetBlockedPlayersQuery`, `GetBlockRelationsQuery`). Suppression de compte
-(`AccountDeletionHandler`) : tables du joueur, agrégats `profile:`, `settings:`, `popularity:`, `follow:`, `block:`
-effacés de l'event store ; les joueurs encore reliés ne le comptent plus (commandes de popularité).
+Autres lectures : `ProfileQuery` (`GetProfileSuggestionsQuery`, `CountImageReferencesQuery`,
+`CheckPseudonymAvailabilityQuery`), `RelationQuery` (`GetFollowsQuery(SearchRequest)` → `SearchResponse<PlayerFollow>`,
+suivis en cours, filtres `followerId`/`followedId`, plus récents d'abord ; `GetFollowedTopicsQuery` (1 000 au plus) ;
+`GetBlockedPlayersQuery` ; `GetBlockRelationsQuery` → `List<PlayerIdentifier>`).
+
+Persistance : entités `*JpaEntity`, méthodes dérivées seulement (`DerivedQueriesTest`), recherche du SDK pour les
+suivis. Migration `V3` : `player_presence` remplace `presence_entry` et `presence_session`, `player_topic_follow`,
+titre porté en deux colonnes.
 
 ## Contrats consommés
 
@@ -82,3 +88,5 @@ mvn -pl joutio-player-infrastructure test
 ## Pièges
 
 - `PseudonymGenerator` est déterministe (id du joueur + tentative) : une inscription rejouée propose le même pseudonyme.
+- Une instance du BFF qui tombe sans fermer ses connexions laisse ses joueurs en ligne : le BFF doit les fermer à son
+  redémarrage.

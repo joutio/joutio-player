@@ -3,7 +3,7 @@ package com.joutio.player.infrastructure.out.persistence.entity;
 import java.io.Serializable;
 import java.util.Objects;
 
-/** Clé composite de {@link PlayerBlockEntity}. */
+/** Clé composite de {@link PlayerBlockJpaEntity}. */
 public class PlayerBlockKey implements Serializable {
 
     private String blockerId;
@@ -19,13 +19,7 @@ public class PlayerBlockKey implements Serializable {
 
     @Override
     public boolean equals(Object other) {
-        if (this == other) {
-            return true;
-        }
-        if (!(other instanceof PlayerBlockKey that)) {
-            return false;
-        }
-        return Objects.equals(blockerId, that.blockerId) && Objects.equals(blockedId, that.blockedId);
+        return other instanceof PlayerBlockKey that && Objects.equals(blockerId, that.blockerId) && Objects.equals(blockedId, that.blockedId);
     }
 
     @Override

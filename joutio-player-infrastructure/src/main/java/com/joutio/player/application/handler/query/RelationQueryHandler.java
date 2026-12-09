@@ -1,21 +1,26 @@
 package com.joutio.player.application.handler.query;
 
-import com.joutio.player.domain.model.FollowPage;
-import com.joutio.player.domain.model.PlayerBlock;
-import com.joutio.player.domain.model.PlayerFollow;
-import com.joutio.player.domain.model.PlayerPopularity;
+import com.joutio.player.domain.identifier.PlayerIdentifier;
 import com.joutio.player.domain.port.out.PlayerPopularityRepositoryPort;
 import com.joutio.player.domain.port.out.RelationRepositoryPort;
+import com.joutio.player.domain.query.PlayerBlock;
+import com.joutio.player.domain.query.PlayerFollow;
+import com.joutio.player.domain.query.PlayerPopularity;
+import com.joutio.player.domain.query.PlayerTopicFollow;
 import com.joutio.player.domain.query.RelationQuery;
+import com.joutio.microservice.core.infrastructure.in.api.response.SearchResponse;
 import org.axonframework.queryhandling.QueryHandler;
 import org.jspecify.annotations.Nullable;
 import org.springframework.stereotype.Component;
 
 import java.util.List;
+import java.util.stream.Stream;
 
-/** Suivis, blocages et popularité : les records tels qu'ils sont stockés, leurs événements émis par les projections. */
+/** Suivis de joueurs et de sujets, blocages et popularité : les records construits par la projection des relations. */
 @Component
 public class RelationQueryHandler {
+
+    private static final int FOLLOWED_TOPICS_LIMIT = 1_000;
 
     private final RelationRepositoryPort relations;
     private final PlayerPopularityRepositoryPort popularities;
@@ -36,22 +41,35 @@ public class RelationQueryHandler {
     }
 
     @QueryHandler
-    public @Nullable PlayerPopularity handle(RelationQuery.GetPlayerPopularityQuery query) {
-        return popularities.find(query.userId()).orElse(null);
+    public @Nullable PlayerTopicFollow handle(RelationQuery.GetPlayerTopicFollowQuery query) {
+        return relations.findTopicFollow(query.playerId(), query.topicId()).orElse(null);
     }
 
     @QueryHandler
-    public FollowPage handle(RelationQuery.GetFollowsQuery query) {
-        return relations.follows(query.userId(), query.direction(), query.page(), query.size());
+    public PlayerPopularity handle(RelationQuery.GetPlayerPopularityQuery query) {
+        return popularities.find(query.playerId()).orElseGet(() -> PlayerPopularity.none(query.playerId()));
+    }
+
+    @QueryHandler
+    public SearchResponse<PlayerFollow> handle(RelationQuery.GetFollowsQuery query) {
+        return relations.searchFollows(query.request());
+    }
+
+    @QueryHandler
+    public List<PlayerTopicFollow> handle(RelationQuery.GetFollowedTopicsQuery query) {
+        return relations.followedTopics(query.playerId(), FOLLOWED_TOPICS_LIMIT);
     }
 
     @QueryHandler
     public List<PlayerBlock> handle(RelationQuery.GetBlockedPlayersQuery query) {
-        return relations.blockedBy(query.userId());
+        return relations.blockedBy(query.blockerId());
     }
 
+    /** Le blocage est symétrique : les joueurs bloqués par lui et ceux qui le bloquent, sans doublon. */
     @QueryHandler
-    public List<String> handle(RelationQuery.GetBlockRelationsQuery query) {
-        return relations.blockRelations(query.userId());
+    public List<PlayerIdentifier> handle(RelationQuery.GetBlockRelationsQuery query) {
+        Stream<PlayerIdentifier> blocked = relations.blockedBy(query.playerId()).stream().map(PlayerBlock::blockedId);
+        Stream<PlayerIdentifier> blockers = relations.blocking(query.playerId()).stream().map(PlayerBlock::blockerId);
+        return Stream.concat(blocked, blockers).distinct().toList();
     }
 }

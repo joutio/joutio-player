@@ -1,66 +1,54 @@
 package com.joutio.player.domain.query;
 
-import com.joutio.player.domain.model.FollowDirection;
+import com.joutio.player.domain.identifier.PlayerIdentifier;
+import com.joutio.player.domain.identifier.TopicIdentifier;
+import com.joutio.microservice.core.infrastructure.in.api.request.SearchRequest;
 
-/** Lectures des suivis et des blocages entre joueurs. */
+/** Lectures des suivis de joueurs et de sujets, des blocages et de la popularité. */
 public interface RelationQuery {
 
-    /**
-     * Le suivi ({@link com.joutio.player.domain.model.PlayerFollow}, {@code null} s'il n'a jamais existé) de clé
-     * {@code suiveur:suivi}, puis chaque {@code PlayerFollowEvent}.
-     */
-    record GetPlayerFollowQuery(String key) implements RelationQuery {
+    /** Le suivi ({@link PlayerFollow}, {@code null} s'il n'a jamais existé), puis chaque {@code PlayerFollowEvent}. */
+    record GetPlayerFollowQuery(PlayerIdentifier followerId, PlayerIdentifier followedId) implements RelationQuery {
+    }
 
-        public String followerId() {
-            int separator = key.indexOf(':');
-            return separator < 0 ? key : key.substring(0, separator);
-        }
-
-        public String followedId() {
-            int separator = key.indexOf(':');
-            return separator < 0 ? "" : key.substring(separator + 1);
-        }
+    /** Le blocage ({@link PlayerBlock}, {@code null} s'il n'a jamais existé), puis chaque {@code PlayerBlockEvent}. */
+    record GetPlayerBlockQuery(PlayerIdentifier blockerId, PlayerIdentifier blockedId) implements RelationQuery {
     }
 
     /**
-     * Le blocage ({@link com.joutio.player.domain.model.PlayerBlock}, {@code null} s'il n'a jamais existé) de clé
-     * {@code bloqueur:bloqué}, puis chaque {@code PlayerBlockEvent}.
+     * La popularité ({@link PlayerPopularity}, à zéro et à la version -1 tant que personne ne le suit ni n'est suivi),
+     * puis chaque {@link PlayerPopularityEvent}.
      */
-    record GetPlayerBlockQuery(String key) implements RelationQuery {
-
-        public String blockerId() {
-            int separator = key.indexOf(':');
-            return separator < 0 ? key : key.substring(0, separator);
-        }
-
-        public String blockedId() {
-            int separator = key.indexOf(':');
-            return separator < 0 ? "" : key.substring(separator + 1);
-        }
+    record GetPlayerPopularityQuery(PlayerIdentifier playerId) implements RelationQuery {
     }
 
     /**
-     * La popularité du joueur ({@link com.joutio.player.domain.model.PlayerPopularity}, {@code null} tant que personne
-     * ne le suit ni n'est suivi), puis chaque {@code PlayerPopularityEvent}.
+     * Les suivis en cours ({@code SearchResponse<PlayerFollow>}), par la recherche du SDK. Filtres : {@code followerId}
+     * (abonnements) ou {@code followedId} (abonnés), {@code EQUALS}. Tri par défaut : {@code changedAt}, plus récents
+     * d'abord.
      */
-    record GetPlayerPopularityQuery(String userId) implements RelationQuery {
+    record GetFollowsQuery(SearchRequest request) implements RelationQuery {
     }
 
     /**
-     * Une page des abonnements ou des abonnés d'un joueur ({@link com.joutio.player.domain.model.FollowPage}), les plus
-     * récemment suivis d'abord.
+     * Le suivi d'un sujet ({@link PlayerTopicFollow}, {@code null} s'il n'a jamais existé), puis chaque
+     * {@code PlayerTopicFollowEvent}.
      */
-    record GetFollowsQuery(String userId, FollowDirection direction, int page, int size) implements RelationQuery {
+    record GetPlayerTopicFollowQuery(PlayerIdentifier playerId, TopicIdentifier topicId) implements RelationQuery {
     }
 
-    /** Blocages en cours de {@code userId}, du plus récent au plus ancien ({@code List<PlayerBlock>}). */
-    record GetBlockedPlayersQuery(String userId) implements RelationQuery {
+    /** Les sujets suivis par le joueur ({@code List<PlayerTopicFollow>}), les plus récents d'abord, 1 000 au plus. */
+    record GetFollowedTopicsQuery(PlayerIdentifier playerId) implements RelationQuery {
+    }
+
+    /** Blocages en cours de {@code blockerId}, du plus récent au plus ancien ({@code List<PlayerBlock>}). */
+    record GetBlockedPlayersQuery(PlayerIdentifier blockerId) implements RelationQuery {
     }
 
     /**
-     * Joueurs en relation de blocage avec {@code userId}, dans un sens ou dans l'autre ({@code List<String>}) : le
-     * blocage est symétrique pour les défis, les abonnements et l'appariement.
+     * Joueurs en relation de blocage avec {@code playerId}, dans un sens ou dans l'autre
+     * ({@code List<PlayerIdentifier>}) : le blocage est symétrique pour les défis, les abonnements et l'appariement.
      */
-    record GetBlockRelationsQuery(String userId) implements RelationQuery {
+    record GetBlockRelationsQuery(PlayerIdentifier playerId) implements RelationQuery {
     }
 }

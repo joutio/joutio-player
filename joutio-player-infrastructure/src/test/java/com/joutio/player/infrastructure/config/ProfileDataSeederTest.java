@@ -2,6 +2,7 @@ package com.joutio.player.infrastructure.config;
 
 import com.joutio.microservice.core.domain.constant.JoutioConstants;
 import com.joutio.player.domain.command.PlayerProfileCommand.CreatePlayerProfileCommand;
+import com.joutio.player.domain.identifier.PlayerIdentifier;
 import com.joutio.player.infrastructure.properties.AppProperties;
 import org.axonframework.commandhandling.gateway.CommandGateway;
 import org.junit.jupiter.api.Test;
@@ -9,6 +10,7 @@ import org.junit.jupiter.api.Test;
 import java.util.concurrent.CompletableFuture;
 
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
@@ -24,8 +26,10 @@ class ProfileDataSeederTest {
 
         new ProfileDataSeeder(commandGateway, new AppProperties(new AppProperties.SeedData(true))).run();
 
-        verify(commandGateway).send(CreatePlayerProfileCommand.of(JoutioConstants.SYSTEM_USER_ID,
-                JoutioConstants.SYSTEM_USER_NAME));
+        verify(commandGateway).send(argThat((Object command) ->
+                command instanceof CreatePlayerProfileCommand create
+                        && create.playerId().equals(new PlayerIdentifier(JoutioConstants.SYSTEM_USER_ID))
+                        && create.proposedPseudonym().equals(JoutioConstants.SYSTEM_USER_NAME)));
     }
 
     @Test

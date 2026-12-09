@@ -1,21 +1,21 @@
 package com.joutio.player.application.handler.query;
 
-import com.joutio.player.domain.model.ImageReferenceCount;
-import com.joutio.player.domain.model.PlayerProfile;
 import com.joutio.player.domain.model.ProfileRules;
-import com.joutio.player.domain.model.PlayerSettings;
-import com.joutio.player.domain.model.PseudonymAvailability;
 import com.joutio.player.domain.port.out.ProfileRepositoryPort;
 import com.joutio.player.domain.port.out.PseudonymClaimPort;
+import com.joutio.player.domain.query.ImageReferenceCount;
+import com.joutio.player.domain.query.PlayerProfile;
+import com.joutio.player.domain.query.PlayerSettings;
 import com.joutio.player.domain.query.ProfileQuery;
+import com.joutio.player.domain.query.PseudonymAvailability;
+
 import org.axonframework.queryhandling.QueryHandler;
+import org.jspecify.annotations.Nullable;
 import org.springframework.stereotype.Component;
 
 import java.util.List;
 
-/**
- * Profil public et réglages : les records tels qu'ils sont stockés, leurs événements émis par les projections.
- */
+/** Profil public et réglages : les records construits par les projections, qui émettent ensuite leurs faits. */
 @Component
 public class ProfileQueryHandler {
 
@@ -28,16 +28,14 @@ public class ProfileQueryHandler {
     }
 
     @QueryHandler
-    public PlayerProfile handle(ProfileQuery.GetProfileQuery query) {
-        return profiles.findProfile(query.userId()).orElse(null);
+    public @Nullable PlayerProfile handle(ProfileQuery.GetProfileQuery query) {
+        return profiles.findProfile(query.playerId()).orElse(null);
     }
 
-    /**
-     * Valeurs par défaut à la version -1 tant que le joueur n'a rien réglé.
-     */
+    /** Valeurs par défaut à la version -1 tant que le joueur n'a rien réglé. */
     @QueryHandler
     public PlayerSettings handle(ProfileQuery.GetProfileSettingsQuery query) {
-        return profiles.findSettings(query.userId()).orElseGet(() -> PlayerSettings.defaults(query.userId()));
+        return profiles.findSettings(query.playerId()).orElseGet(() -> PlayerSettings.defaults(query.playerId()));
     }
 
     @QueryHandler
@@ -45,9 +43,14 @@ public class ProfileQueryHandler {
         return profiles.findSuggestions(query.nameQuery(), query.limit());
     }
 
+    /** Les URL référencées seulement. */
     @QueryHandler
     public List<ImageReferenceCount> handle(ProfileQuery.CountImageReferencesQuery query) {
-        return profiles.countReferencesByBannerUrls(query.imageUrls());
+        return query.imageUrls().stream()
+                .distinct()
+                .map(url -> new ImageReferenceCount(url, profiles.countBannerReferences(url)))
+                .filter(reference -> reference.count() > 0)
+                .toList();
     }
 
     @QueryHandler
@@ -56,13 +59,7 @@ public class ProfileQueryHandler {
         if (!ProfileRules.isValidPseudonym(pseudonym)) {
             return new PseudonymAvailability(pseudonym, false, false);
         }
-        return new PseudonymAvailability(
-                pseudonym,
-                true,
-                claims.available(
-                        ProfileRules.pseudonymKey(pseudonym),
-                        query.userId()
-                )
-        );
+        boolean available = claims.available(ProfileRules.pseudonymKey(pseudonym), query.playerId());
+        return new PseudonymAvailability(pseudonym, true, available);
     }
 }
