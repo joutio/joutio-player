@@ -1,3 +1,17 @@
+## [0.2.0](https://github.com/joutio/joutio-player/compare/v0.1.2...v0.2.0) (2026-12-09)
+
+### ⚠ BREAKING CHANGES
+
+* **player:** model the player aggregates with domain facts
+
+### Bug Fixes
+
+* **deps:** pin the published parent, identity and game contracts ([ce5acf7](https://github.com/joutio/joutio-player/commit/ce5acf7ac780a1c804bb430bc06dc9bb2bced2f3))
+
+### Code Refactoring
+
+* **player:** model the player aggregates with domain facts ([bf757f0](https://github.com/joutio/joutio-player/commit/bf757f0ff4996712c3ca9489b7baea35446aaa56))
+
 ## [0.1.2](https://github.com/joutio/joutio-player/compare/v0.1.1...v0.1.2) (2026-12-08)
 
 ### Bug Fixes
