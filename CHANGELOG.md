@@ -1,3 +1,9 @@
+## [0.3.1](https://github.com/joutio/joutio-player/compare/v0.3.0...v0.3.1) (2026-12-09)
+
+### Bug Fixes
+
+* **player:** release the previous pseudonym within the command transaction ([d94d5ef](https://github.com/joutio/joutio-player/commit/d94d5efbadc03d88886673ee2637745c80db8efa))
+
 ## [0.3.0](https://github.com/joutio/joutio-player/compare/v0.2.0...v0.3.0) (2026-12-09)
 
 ### ⚠ BREAKING CHANGES
