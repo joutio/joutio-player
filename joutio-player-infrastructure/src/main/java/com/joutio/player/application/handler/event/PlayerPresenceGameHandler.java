@@ -1,7 +1,7 @@
 package com.joutio.player.application.handler.event;
 
-import com.joutio.player.domain.command.PlayerPresenceCommand.EndPlayerGameCommand;
-import com.joutio.player.domain.command.PlayerPresenceCommand.StartPlayerGameCommand;
+import com.joutio.player.domain.command.PlayerPresenceCommand.MarkPlayerInGameCommand;
+import com.joutio.player.domain.command.PlayerPresenceCommand.MarkPlayerOutOfGameCommand;
 import com.joutio.player.domain.identifier.GameIdentifier;
 import com.joutio.player.domain.identifier.PlayerIdentifier;
 import com.joutio.player.domain.port.out.PlayerPresenceRepositoryPort;
@@ -35,14 +35,14 @@ public class PlayerPresenceGameHandler {
     public void on(GameEvent.GameCreatedEvent event) {
         GameIdentifier gameId = new GameIdentifier(event.gameId().value());
         humans(event.player1Id(), event.player2Id())
-                .forEach(playerId -> commandGateway.send(StartPlayerGameCommand.of(playerId, gameId, event.createdAt())));
+                .forEach(playerId -> commandGateway.send(MarkPlayerInGameCommand.of(playerId, gameId, event.createdAt())));
     }
 
     @EventHandler
     public void on(GameEvent.GameEndedEvent event) {
         GameIdentifier gameId = new GameIdentifier(event.gameId().value());
         humans(event.player1Id(), event.player2Id())
-                .forEach(playerId -> commandGateway.send(EndPlayerGameCommand.of(playerId, gameId, event.endedAt())));
+                .forEach(playerId -> commandGateway.send(MarkPlayerOutOfGameCommand.of(playerId, gameId, event.endedAt())));
     }
 
     @EventHandler
@@ -50,7 +50,7 @@ public class PlayerPresenceGameHandler {
         GameIdentifier gameId = new GameIdentifier(event.gameId().value());
         Instant cancelledAt = event.cancelledAt();
         presences.findPlayersInGame(gameId)
-                .forEach(playerId -> commandGateway.send(EndPlayerGameCommand.of(playerId, gameId, cancelledAt)));
+                .forEach(playerId -> commandGateway.send(MarkPlayerOutOfGameCommand.of(playerId, gameId, cancelledAt)));
     }
 
     private static Stream<PlayerIdentifier> humans(com.joutio.game.domain.identifier.PlayerIdentifier... players) {

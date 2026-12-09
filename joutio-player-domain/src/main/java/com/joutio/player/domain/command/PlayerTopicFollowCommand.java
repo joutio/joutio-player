@@ -4,12 +4,14 @@ import com.joutio.player.domain.identifier.PlayerIdentifier;
 import com.joutio.player.domain.identifier.PlayerTopicFollowIdentifier;
 import com.joutio.player.domain.identifier.TopicIdentifier;
 import org.axonframework.modelling.command.TargetAggregateIdentifier;
+import org.jmolecules.architecture.cqrs.Command;
 
 import java.time.Instant;
 
 /** Suivre un sujet ou ne plus le suivre ; le BFF pose le joueur authentifié en {@code playerId}. */
 public sealed interface PlayerTopicFollowCommand {
 
+    @Command
     record FollowTopicCommand(@TargetAggregateIdentifier PlayerTopicFollowIdentifier topicFollowId,
                               PlayerIdentifier playerId,
                               TopicIdentifier topicId,
@@ -26,6 +28,7 @@ public sealed interface PlayerTopicFollowCommand {
         }
     }
 
+    @Command
     record UnfollowTopicCommand(@TargetAggregateIdentifier PlayerTopicFollowIdentifier topicFollowId,
                                 PlayerIdentifier playerId,
                                 TopicIdentifier topicId,

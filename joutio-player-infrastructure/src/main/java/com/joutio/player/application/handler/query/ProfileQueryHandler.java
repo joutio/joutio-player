@@ -1,6 +1,6 @@
 package com.joutio.player.application.handler.query;
 
-import com.joutio.player.domain.model.ProfileRules;
+import com.joutio.player.domain.model.Pseudonym;
 import com.joutio.player.domain.port.out.ProfileRepositoryPort;
 import com.joutio.player.domain.port.out.PseudonymClaimPort;
 import com.joutio.player.domain.query.ImageReferenceCount;
@@ -55,11 +55,11 @@ public class ProfileQueryHandler {
 
     @QueryHandler
     public PseudonymAvailability handle(ProfileQuery.CheckPseudonymAvailabilityQuery query) {
-        String pseudonym = query.pseudonym();
-        if (!ProfileRules.isValidPseudonym(pseudonym)) {
-            return new PseudonymAvailability(pseudonym, false, false);
+        String candidate = query.pseudonym();
+        if (!Pseudonym.isValid(candidate)) {
+            return new PseudonymAvailability(candidate, false, false);
         }
-        boolean available = claims.available(ProfileRules.pseudonymKey(pseudonym), query.playerId());
-        return new PseudonymAvailability(pseudonym, true, available);
+        boolean available = claims.available(new Pseudonym(candidate), query.playerId());
+        return new PseudonymAvailability(candidate, true, available);
     }
 }

@@ -5,7 +5,8 @@ import com.joutio.player.domain.event.PlayerSettingsEvent;
 import com.joutio.player.domain.exception.PlayerProfileProblems;
 import com.joutio.player.domain.identifier.PlayerIdentifier;
 import com.joutio.player.domain.identifier.PlayerSettingsIdentifier;
-import com.joutio.player.domain.model.ProfileRules;
+import com.joutio.player.domain.model.PlayerSettingsRules;
+import com.joutio.player.domain.model.PlayerInterests;
 import com.joutio.microservice.core.domain.model.i18n.Language;
 import org.axonframework.commandhandling.CommandHandler;
 import org.axonframework.eventsourcing.EventSourcingHandler;
@@ -16,10 +17,6 @@ import org.axonframework.modelling.command.CreationPolicy;
 import org.axonframework.spring.stereotype.Aggregate;
 import org.jmolecules.ddd.types.AggregateRoot;
 
-import java.util.LinkedHashSet;
-import java.util.List;
-import java.util.Locale;
-
 /**
  * Les réglages privés d'un joueur ({@code settings:<joueur>}) : langue, centres d'intérêt, entraînement automatique,
  * fin du parcours d'accueil. Créé au premier réglage, sur les valeurs par défaut ; un fait par réglage qui change.
@@ -29,9 +26,9 @@ public class PlayerSettingsAggregate implements AggregateRoot<PlayerSettingsAggr
 
     @AggregateIdentifier
     private PlayerSettingsIdentifier settingsId;
-    private Language language = ProfileRules.DEFAULT_LANGUAGE;
-    private List<String> interests = List.of();
-    private boolean autoTrainOnTimeout = ProfileRules.DEFAULT_AUTO_TRAIN_ON_TIMEOUT;
+    private Language language = PlayerSettingsRules.DEFAULT_LANGUAGE;
+    private PlayerInterests interests = PlayerInterests.none();
+    private boolean autoTrainOnTimeout = PlayerSettingsRules.DEFAULT_AUTO_TRAIN_ON_TIMEOUT;
     private boolean onboardingCompleted;
 
     protected PlayerSettingsAggregate() {
@@ -59,13 +56,12 @@ public class PlayerSettingsAggregate implements AggregateRoot<PlayerSettingsAggr
     @CreationPolicy(AggregateCreationPolicy.CREATE_IF_MISSING)
     public void handle(PlayerSettingsCommand.UpdatePlayerInterestsCommand command) {
         requireOwner(command.playerId(), command.requestedBy());
-        List<String> nextInterests = validInterests(command.playerId(), command.interests());
-        if (nextInterests.equals(interests)) {
+        if (command.interests().equals(interests)) {
             return;
         }
         AggregateLifecycle.apply(new PlayerSettingsEvent.PlayerInterestsUpdatedEvent(
                 command.playerId(),
-                nextInterests,
+                command.interests(),
                 command.updatedAt()));
     }
 
@@ -127,43 +123,5 @@ public class PlayerSettingsAggregate implements AggregateRoot<PlayerSettingsAggr
     /** N'importe quel fait peut être le premier : chacun pose l'identifiant. */
     private void identify(PlayerSettingsEvent event) {
         this.settingsId = PlayerSettingsIdentifier.of(event.playerId());
-    }
-
-    /**
-     * Codes canoniques en majuscules, sans doublon, {@link ProfileRules#MAX_INTERESTS} au plus. L'appartenance à
-     * {@code TopicCategory} est vérifiée par le BFF : player ne dépend pas de theme.
-     */
-    private static List<String> validInterests(PlayerIdentifier playerId, List<String> candidates) {
-        if (candidates.size() > ProfileRules.MAX_INTERESTS) {
-            throw new PlayerProfileProblems.InvalidInterestsProblem(
-                    playerId,
-                    "At most " + ProfileRules.MAX_INTERESTS + " interests are allowed");
-        }
-        LinkedHashSet<String> unique = new LinkedHashSet<>();
-        for (String raw : candidates) {
-            String code = canonicalInterest(raw);
-            if (!isValidInterest(code)) {
-                throw new PlayerProfileProblems.InvalidInterestsProblem(
-                        playerId,
-                        "Interest code must be an uppercase category code");
-            }
-            if (!unique.add(code)) {
-                throw new PlayerProfileProblems.InvalidInterestsProblem(playerId, "Interest codes must be unique");
-            }
-        }
-        return List.copyOf(unique);
-    }
-
-    private static String canonicalInterest(String raw) {
-        if (raw == null) {
-            return "";
-        }
-        return raw.trim().toUpperCase(Locale.ROOT);
-    }
-
-    private static boolean isValidInterest(String code) {
-        return !code.isEmpty()
-                && code.length() <= ProfileRules.MAX_INTEREST_CODE_LENGTH
-                && ProfileRules.INTEREST_CODE_PATTERN.matcher(code).matches();
     }
 }

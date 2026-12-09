@@ -2,6 +2,8 @@ package com.joutio.player.domain.query;
 
 import com.joutio.player.domain.event.PlayerProfileEvent;
 import com.joutio.player.domain.identifier.PlayerIdentifier;
+import com.joutio.player.domain.model.CountryCode;
+import com.joutio.player.domain.model.Pseudonym;
 import org.junit.jupiter.api.Test;
 
 import java.time.Instant;
@@ -15,13 +17,15 @@ class PlayerProfileTest {
 
     @Test
     void apply_rebuildsTheProfileFromItsFacts() {
+        Pseudonym initial = new Pseudonym("Player_one");
+        Pseudonym ada = new Pseudonym("Ada");
+        CountryCode france = new CountryCode("FR");
         PlayerProfile profile = PlayerProfile.created(
-                new PlayerProfileEvent.PlayerProfileCreatedEvent(PLAYER, "Player_one", NOW), 0);
+                new PlayerProfileEvent.PlayerProfileCreatedEvent(PLAYER, initial, NOW), 0);
 
-        profile = profile.apply(
-                new PlayerProfileEvent.PlayerPseudonymUpdatedEvent(PLAYER, "Ada", "Player_one", NOW), 1);
-        profile = profile.apply(new PlayerProfileEvent.PlayerCountryUpdatedEvent(PLAYER, "FR", NOW), 2);
+        profile = profile.apply(new PlayerProfileEvent.PlayerPseudonymUpdatedEvent(PLAYER, ada, initial, NOW), 1);
+        profile = profile.apply(new PlayerProfileEvent.PlayerCountryUpdatedEvent(PLAYER, france, NOW), 2);
 
-        assertEquals(new PlayerProfile(PLAYER, "Ada", null, null, "FR", null, null, 2), profile);
+        assertEquals(new PlayerProfile(PLAYER, ada, null, null, france, null, null, 2), profile);
     }
 }

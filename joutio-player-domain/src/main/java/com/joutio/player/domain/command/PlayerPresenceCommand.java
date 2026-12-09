@@ -3,84 +3,82 @@ package com.joutio.player.domain.command;
 import com.joutio.player.domain.identifier.GameIdentifier;
 import com.joutio.player.domain.identifier.PlayerIdentifier;
 import com.joutio.player.domain.identifier.PlayerPresenceIdentifier;
-import com.joutio.player.domain.identifier.PlayerConnectionIdentifier;
 import org.axonframework.modelling.command.TargetAggregateIdentifier;
+import org.jmolecules.architecture.cqrs.Command;
 
 import java.time.Instant;
 
 /**
- * La présence d'un joueur : ses connexions, signalées par le BFF (seule surface temps réel), et sa partie en
- * cours, signalée par les parties de game.
+ * La présence d'un joueur : en ligne et hors ligne, signalés par le BFF (seule surface temps réel), en partie et hors
+ * partie, signalés à partir des parties de game. Chacune est idempotente.
  */
 public sealed interface PlayerPresenceCommand {
 
     PlayerPresenceIdentifier presenceId();
 
-    /** Le joueur se connecte depuis un appareil ou un onglet ; idempotente. */
-    record ConnectPlayerCommand(@TargetAggregateIdentifier PlayerPresenceIdentifier presenceId,
-                                PlayerIdentifier playerId,
-                                PlayerConnectionIdentifier connectionId,
-                                Instant connectedAt) implements PlayerPresenceCommand {
+    /** Le joueur arrive dans Joutio. */
+    @Command
+    record MarkPlayerOnlineCommand(@TargetAggregateIdentifier PlayerPresenceIdentifier presenceId,
+                                   PlayerIdentifier playerId,
+                                   Instant at) implements PlayerPresenceCommand {
 
-        public static ConnectPlayerCommand of(PlayerIdentifier playerId,
-                                              PlayerConnectionIdentifier connectionId,
-                                              Instant connectedAt) {
-            return new ConnectPlayerCommand(
+        public static MarkPlayerOnlineCommand of(PlayerIdentifier playerId,
+                                                 Instant at) {
+            return new MarkPlayerOnlineCommand(
                     PlayerPresenceIdentifier.of(playerId),
                     playerId,
-                    connectionId,
-                    connectedAt);
+                    at);
         }
     }
 
-    /** Le joueur ferme une connexion ; idempotente. */
-    record DisconnectPlayerCommand(@TargetAggregateIdentifier PlayerPresenceIdentifier presenceId,
-                                   PlayerIdentifier playerId,
-                                   PlayerConnectionIdentifier connectionId,
-                                   Instant disconnectedAt) implements PlayerPresenceCommand {
+    /** Le joueur quitte Joutio. */
+    @Command
+    record MarkPlayerOfflineCommand(@TargetAggregateIdentifier PlayerPresenceIdentifier presenceId,
+                                    PlayerIdentifier playerId,
+                                    Instant at) implements PlayerPresenceCommand {
 
-        public static DisconnectPlayerCommand of(PlayerIdentifier playerId,
-                                                 PlayerConnectionIdentifier connectionId,
-                                                 Instant disconnectedAt) {
-            return new DisconnectPlayerCommand(
+        public static MarkPlayerOfflineCommand of(PlayerIdentifier playerId,
+                                                  Instant at) {
+            return new MarkPlayerOfflineCommand(
                     PlayerPresenceIdentifier.of(playerId),
                     playerId,
-                    connectionId,
-                    disconnectedAt);
+                    at);
         }
     }
 
     /** Le joueur entre dans une partie. */
-    record StartPlayerGameCommand(@TargetAggregateIdentifier PlayerPresenceIdentifier presenceId,
-                                  PlayerIdentifier playerId,
-                                  GameIdentifier gameId,
-                                  Instant startedAt) implements PlayerPresenceCommand {
+    @Command
+    record MarkPlayerInGameCommand(@TargetAggregateIdentifier PlayerPresenceIdentifier presenceId,
+                                   PlayerIdentifier playerId,
+                                   GameIdentifier gameId,
+                                   Instant at) implements PlayerPresenceCommand {
 
-        public static StartPlayerGameCommand of(PlayerIdentifier playerId,
-                                                GameIdentifier gameId,
-                                                Instant startedAt) {
-            return new StartPlayerGameCommand(
+        public static MarkPlayerInGameCommand of(PlayerIdentifier playerId,
+                                                 GameIdentifier gameId,
+                                                 Instant at) {
+            return new MarkPlayerInGameCommand(
                     PlayerPresenceIdentifier.of(playerId),
                     playerId,
                     gameId,
-                    startedAt);
+                    at);
         }
     }
 
     /** La partie du joueur se termine ou est annulée. */
-    record EndPlayerGameCommand(@TargetAggregateIdentifier PlayerPresenceIdentifier presenceId,
-                                PlayerIdentifier playerId,
-                                GameIdentifier gameId,
-                                Instant endedAt) implements PlayerPresenceCommand {
+    @Command
+    record MarkPlayerOutOfGameCommand(@TargetAggregateIdentifier PlayerPresenceIdentifier presenceId,
+                                      PlayerIdentifier playerId,
+                                      GameIdentifier gameId,
+                                      Instant at) implements PlayerPresenceCommand {
 
-        public static EndPlayerGameCommand of(PlayerIdentifier playerId,
-                                              GameIdentifier gameId,
-                                              Instant endedAt) {
-            return new EndPlayerGameCommand(
+        public static MarkPlayerOutOfGameCommand of(PlayerIdentifier playerId,
+                                                    GameIdentifier gameId,
+                                                    Instant at) {
+            return new MarkPlayerOutOfGameCommand(
                     PlayerPresenceIdentifier.of(playerId),
                     playerId,
                     gameId,
-                    endedAt);
+                    at);
         }
     }
 }

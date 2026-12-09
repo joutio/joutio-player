@@ -29,7 +29,7 @@ class ProfileDataSeederTest {
         verify(commandGateway).send(argThat((Object command) ->
                 command instanceof CreatePlayerProfileCommand create
                         && create.playerId().equals(new PlayerIdentifier(JoutioConstants.SYSTEM_USER_ID))
-                        && create.proposedPseudonym().equals(JoutioConstants.SYSTEM_USER_NAME)));
+                        && create.proposedPseudonym().equals(ProfileDataSeeder.SYSTEM_PSEUDONYM)));
     }
 
     @Test

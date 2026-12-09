@@ -7,7 +7,8 @@ import com.joutio.player.domain.query.PlayerPopularityEvent.PlayerPopularityUpda
 import com.joutio.player.domain.query.RelationQuery.GetPlayerPopularityQuery;
 import com.joutio.microservice.core.domain.model.event.EventEnvelope;
 import org.axonframework.queryhandling.QueryUpdateEmitter;
-import org.springframework.stereotype.Service;
+import org.jmolecules.ddd.annotation.Service;
+import org.springframework.stereotype.Component;
 
 import java.time.Instant;
 import java.util.function.UnaryOperator;
@@ -17,6 +18,7 @@ import java.util.function.UnaryOperator;
  * l'émet à {@link GetPlayerPopularityQuery} en {@link EventEnvelope}.
  */
 @Service
+@Component
 public class PlayerPopularityService {
 
     private final PlayerPopularityRepositoryPort popularities;

@@ -1,6 +1,7 @@
 package com.joutio.player.infrastructure.out.persistence.adapter;
 
 import com.joutio.player.domain.identifier.PlayerIdentifier;
+import com.joutio.player.domain.model.Pseudonym;
 import com.joutio.player.domain.port.out.PseudonymClaimPort;
 import com.joutio.player.infrastructure.out.persistence.entity.PseudonymClaimJpaEntity;
 import com.joutio.player.infrastructure.out.persistence.repository.PseudonymClaimJpaRepository;
@@ -32,24 +33,24 @@ public class PseudonymClaimAdapter implements PseudonymClaimPort {
     }
 
     @Override
-    public boolean claim(String pseudonymKey, PlayerIdentifier playerId) {
+    public boolean claim(Pseudonym pseudonym, PlayerIdentifier playerId) {
         try {
-            return Boolean.TRUE.equals(ownTransaction.execute(status -> claimOrCheck(pseudonymKey, playerId)));
+            return Boolean.TRUE.equals(ownTransaction.execute(status -> claimOrCheck(pseudonym.key(), playerId)));
         } catch (DataIntegrityViolationException taken) {
             return false;
         }
     }
 
     @Override
-    public void release(String pseudonymKey, PlayerIdentifier playerId) {
+    public void release(Pseudonym pseudonym, PlayerIdentifier playerId) {
         ownTransaction.executeWithoutResult(status ->
-                claims.deleteByPseudonymKeyAndPlayerId(pseudonymKey, playerId.value()));
+                claims.deleteByPseudonymKeyAndPlayerId(pseudonym.key(), playerId.value()));
     }
 
     @Override
     @Transactional(readOnly = true)
-    public boolean available(String pseudonymKey, PlayerIdentifier playerId) {
-        return claims.findById(pseudonymKey)
+    public boolean available(Pseudonym pseudonym, PlayerIdentifier playerId) {
+        return claims.findById(pseudonym.key())
                 .map(claim -> claim.getPlayerId().equals(playerId.value()))
                 .orElse(true);
     }

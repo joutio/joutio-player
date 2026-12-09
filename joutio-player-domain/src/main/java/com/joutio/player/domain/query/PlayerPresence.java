@@ -13,7 +13,7 @@ import java.time.Instant;
  * depuis les faits de la présence.
  *
  * @param lastSeenAt dernier passage de statut, {@code null} si jamais vu
- * @param version    séquence du dernier fait appliqué ; -1 : jamais connecté
+ * @param version    séquence du dernier fait appliqué ; -1 : jamais en ligne
  */
 @QueryModel
 public record PlayerPresence(PlayerIdentifier playerId, PlayerPresenceStatus status, @Nullable Instant lastSeenAt,
@@ -23,7 +23,7 @@ public record PlayerPresence(PlayerIdentifier playerId, PlayerPresenceStatus sta
         return new PlayerPresence(playerId, PlayerPresenceStatus.OFFLINE, null, -1);
     }
 
-    /** La présence après {@code event}, de séquence {@code sequence} ; une connexion sans passage de statut la garde. */
+    /** La présence après {@code event}, de séquence {@code sequence}. */
     public PlayerPresence apply(PlayerPresenceEvent event, long sequence) {
         return switch (event) {
             case PlayerPresenceEvent.PlayerWentOnlineEvent online ->
@@ -34,10 +34,6 @@ public record PlayerPresence(PlayerIdentifier playerId, PlayerPresenceStatus sta
                     new PlayerPresence(playerId, PlayerPresenceStatus.ONLINE, outOfGame.at(), sequence);
             case PlayerPresenceEvent.PlayerWentOfflineEvent offline ->
                     new PlayerPresence(playerId, PlayerPresenceStatus.OFFLINE, offline.at(), sequence);
-            case PlayerPresenceEvent.PlayerConnectedEvent ignored ->
-                    new PlayerPresence(playerId, status, lastSeenAt, sequence);
-            case PlayerPresenceEvent.PlayerDisconnectedEvent ignored ->
-                    new PlayerPresence(playerId, status, lastSeenAt, sequence);
         };
     }
 }

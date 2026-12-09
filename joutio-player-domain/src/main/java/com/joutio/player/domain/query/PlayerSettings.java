@@ -2,13 +2,13 @@ package com.joutio.player.domain.query;
 
 import com.joutio.player.domain.event.PlayerSettingsEvent;
 import com.joutio.player.domain.identifier.PlayerIdentifier;
-import com.joutio.player.domain.model.ProfileRules;
+import com.joutio.player.domain.model.PlayerSettingsRules;
+import com.joutio.player.domain.model.PlayerInterests;
 import com.joutio.microservice.core.domain.model.i18n.Language;
 import org.jmolecules.architecture.cqrs.QueryModel;
 import org.jspecify.annotations.Nullable;
 
 import java.time.Instant;
-import java.util.List;
 
 /**
  * Les réglages privés d'un joueur ({@code GetProfileSettingsQuery}), construits par la projection depuis les faits.
@@ -19,19 +19,20 @@ import java.util.List;
 public record PlayerSettings(
         PlayerIdentifier playerId,
         Language language,
-        List<String> interests,
+        PlayerInterests interests,
         boolean autoTrainOnTimeout,
         @Nullable Instant onboardingCompletedAt,
         long version
 ) {
 
-    public PlayerSettings {
-        interests = List.copyOf(interests);
-    }
-
     public static PlayerSettings defaults(PlayerIdentifier playerId) {
-        return new PlayerSettings(playerId, ProfileRules.DEFAULT_LANGUAGE, List.of(),
-                ProfileRules.DEFAULT_AUTO_TRAIN_ON_TIMEOUT, null, -1);
+        return new PlayerSettings(
+                playerId,
+                PlayerSettingsRules.DEFAULT_LANGUAGE,
+                PlayerInterests.none(),
+                PlayerSettingsRules.DEFAULT_AUTO_TRAIN_ON_TIMEOUT,
+                null,
+                -1);
     }
 
     /** Les réglages après {@code event}, de séquence {@code sequence}. */

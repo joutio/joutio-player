@@ -2,11 +2,12 @@ package com.joutio.player.domain.command;
 
 import com.joutio.player.domain.identifier.PlayerIdentifier;
 import com.joutio.player.domain.identifier.PlayerSettingsIdentifier;
+import com.joutio.player.domain.model.PlayerInterests;
 import com.joutio.microservice.core.domain.model.i18n.Language;
 import org.axonframework.modelling.command.TargetAggregateIdentifier;
+import org.jmolecules.architecture.cqrs.Command;
 
 import java.time.Instant;
-import java.util.List;
 
 /** Les réglages privés d'un joueur : une commande par réglage, envoyée par le joueur lui-même ({@code requestedBy}). */
 public sealed interface PlayerSettingsCommand {
@@ -16,6 +17,7 @@ public sealed interface PlayerSettingsCommand {
     PlayerIdentifier playerId();
 
     /** Langue de l'interface et des sujets. */
+    @Command
     record UpdatePlayerLanguageCommand(@TargetAggregateIdentifier PlayerSettingsIdentifier settingsId,
                                        PlayerIdentifier playerId,
                                        PlayerIdentifier requestedBy,
@@ -35,20 +37,17 @@ public sealed interface PlayerSettingsCommand {
         }
     }
 
-    /** Codes {@code TopicCategory} ordonnés, 3 au plus (le premier est l'univers principal) ; vide : aucun. */
+    /** Centres d'intérêt ordonnés (le premier est l'univers principal) ; vides : aucun. */
+    @Command
     record UpdatePlayerInterestsCommand(@TargetAggregateIdentifier PlayerSettingsIdentifier settingsId,
                                         PlayerIdentifier playerId,
                                         PlayerIdentifier requestedBy,
-                                        List<String> interests,
+                                        PlayerInterests interests,
                                         Instant updatedAt) implements PlayerSettingsCommand {
-
-        public UpdatePlayerInterestsCommand {
-            interests = List.copyOf(interests);
-        }
 
         public static UpdatePlayerInterestsCommand of(PlayerIdentifier playerId,
                                                       PlayerIdentifier requestedBy,
-                                                      List<String> interests,
+                                                      PlayerInterests interests,
                                                       Instant updatedAt) {
             return new UpdatePlayerInterestsCommand(
                     PlayerSettingsIdentifier.of(playerId),
@@ -60,6 +59,7 @@ public sealed interface PlayerSettingsCommand {
     }
 
     /** Entraînement contre le bot quand une recherche expire sans adversaire. */
+    @Command
     record UpdatePlayerAutoTrainCommand(@TargetAggregateIdentifier PlayerSettingsIdentifier settingsId,
                                         PlayerIdentifier playerId,
                                         PlayerIdentifier requestedBy,
@@ -80,6 +80,7 @@ public sealed interface PlayerSettingsCommand {
     }
 
     /** Fin du parcours d'accueil (joueur, ou première partie humaine), idempotente. */
+    @Command
     record CompleteOnboardingCommand(@TargetAggregateIdentifier PlayerSettingsIdentifier settingsId,
                                      PlayerIdentifier playerId,
                                      Instant completedAt) implements PlayerSettingsCommand {

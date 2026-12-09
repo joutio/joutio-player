@@ -4,6 +4,8 @@ import com.joutio.player.domain.command.PlayerSettingsCommand;
 import com.joutio.player.domain.event.PlayerSettingsEvent;
 import com.joutio.player.domain.exception.PlayerProfileProblems;
 import com.joutio.player.domain.identifier.PlayerIdentifier;
+import com.joutio.player.domain.model.InterestCode;
+import com.joutio.player.domain.model.PlayerInterests;
 import com.joutio.microservice.core.domain.model.i18n.Language;
 import org.axonframework.test.aggregate.AggregateTestFixture;
 import org.junit.jupiter.api.Test;
@@ -35,28 +37,21 @@ class PlayerSettingsAggregateTest {
     }
 
     @Test
-    void updateInterests_areCanonical() {
+    void updateInterests_recordsThem() {
+        PlayerInterests interests = new PlayerInterests(List.of(
+                new InterestCode("SCIENCE"),
+                new InterestCode("HISTORY")));
         fixture.givenNoPriorActivity()
-                .when(PlayerSettingsCommand.UpdatePlayerInterestsCommand.of(PLAYER, PLAYER,
-                        List.of("science", " HISTORY "), NOW))
-                .expectEvents(new PlayerSettingsEvent.PlayerInterestsUpdatedEvent(PLAYER,
-                        List.of("SCIENCE", "HISTORY"), NOW));
+                .when(PlayerSettingsCommand.UpdatePlayerInterestsCommand.of(PLAYER, PLAYER, interests, NOW))
+                .expectEvents(new PlayerSettingsEvent.PlayerInterestsUpdatedEvent(PLAYER, interests, NOW));
     }
 
     @Test
-    void updateInterests_duplicated_areRejected() {
+    void updateInterests_none_isANoOp() {
         fixture.givenNoPriorActivity()
                 .when(PlayerSettingsCommand.UpdatePlayerInterestsCommand.of(PLAYER, PLAYER,
-                        List.of("SCIENCE", "science"), NOW))
-                .expectException(PlayerProfileProblems.InvalidInterestsProblem.class);
-    }
-
-    @Test
-    void updateInterests_tooMany_areRejected() {
-        fixture.givenNoPriorActivity()
-                .when(PlayerSettingsCommand.UpdatePlayerInterestsCommand.of(PLAYER, PLAYER,
-                        List.of("A", "B", "C", "D"), NOW))
-                .expectException(PlayerProfileProblems.InvalidInterestsProblem.class);
+                        PlayerInterests.none(), NOW))
+                .expectNoEvents();
     }
 
     @Test

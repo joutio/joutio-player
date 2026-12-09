@@ -3,12 +3,14 @@ package com.joutio.player.domain.command;
 import com.joutio.player.domain.identifier.PlayerFollowIdentifier;
 import com.joutio.player.domain.identifier.PlayerIdentifier;
 import org.axonframework.modelling.command.TargetAggregateIdentifier;
+import org.jmolecules.architecture.cqrs.Command;
 
 import java.time.Instant;
 
 /** Suivre un joueur ou ne plus le suivre ; le BFF pose le joueur authentifié en {@code followerId}. */
 public sealed interface PlayerFollowCommand {
 
+    @Command
     record FollowPlayerCommand(@TargetAggregateIdentifier PlayerFollowIdentifier followId,
                                PlayerIdentifier followerId,
                                PlayerIdentifier followedId,
@@ -25,6 +27,7 @@ public sealed interface PlayerFollowCommand {
         }
     }
 
+    @Command
     record UnfollowPlayerCommand(@TargetAggregateIdentifier PlayerFollowIdentifier followId,
                                  PlayerIdentifier followerId,
                                  PlayerIdentifier followedId,

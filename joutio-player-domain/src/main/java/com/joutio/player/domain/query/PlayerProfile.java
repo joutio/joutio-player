@@ -2,7 +2,12 @@ package com.joutio.player.domain.query;
 
 import com.joutio.player.domain.event.PlayerProfileEvent;
 import com.joutio.player.domain.identifier.PlayerIdentifier;
+import com.joutio.player.domain.model.AvatarOptions;
+import com.joutio.player.domain.model.BannerUrl;
+import com.joutio.player.domain.model.CountryCode;
 import com.joutio.player.domain.model.EquippedTitle;
+import com.joutio.player.domain.model.PlayerBio;
+import com.joutio.player.domain.model.Pseudonym;
 import org.jmolecules.architecture.cqrs.QueryModel;
 import org.jspecify.annotations.Nullable;
 
@@ -15,11 +20,11 @@ import org.jspecify.annotations.Nullable;
 @QueryModel
 public record PlayerProfile(
         PlayerIdentifier playerId,
-        String pseudonym,
-        @Nullable String avatarOptions,
-        @Nullable String bio,
-        @Nullable String country,
-        @Nullable String bannerUrl,
+        Pseudonym pseudonym,
+        @Nullable AvatarOptions avatarOptions,
+        @Nullable PlayerBio bio,
+        @Nullable CountryCode country,
+        @Nullable BannerUrl bannerUrl,
         @Nullable EquippedTitle equippedTitle,
         long version
 ) {

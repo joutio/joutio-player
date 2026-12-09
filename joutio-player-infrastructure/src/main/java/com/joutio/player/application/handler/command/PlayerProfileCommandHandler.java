@@ -4,8 +4,7 @@ import com.joutio.player.domain.aggregate.PlayerProfileAggregate;
 import com.joutio.player.domain.command.PlayerProfileCommand;
 import com.joutio.player.domain.exception.PlayerProfileProblems;
 import com.joutio.player.domain.identifier.PlayerIdentifier;
-import com.joutio.player.domain.model.ProfileRules;
-import com.joutio.player.domain.model.PseudonymGenerator;
+import com.joutio.player.domain.model.Pseudonym;
 import com.joutio.player.domain.port.out.PseudonymClaimPort;
 import org.axonframework.commandhandling.CommandHandler;
 import org.axonframework.modelling.command.Aggregate;
@@ -40,11 +39,11 @@ public class PlayerProfileCommandHandler {
             return;
         }
         PlayerIdentifier playerId = command.playerId();
-        String pseudonym = claimInitialPseudonym(playerId, command.proposedPseudonym());
+        Pseudonym pseudonym = claimInitialPseudonym(playerId, command.proposedPseudonym());
         try {
             profile.execute(aggregate -> aggregate.create(playerId, pseudonym, command.createdAt()));
         } catch (RuntimeException refused) {
-            claims.release(ProfileRules.pseudonymKey(pseudonym), playerId);
+            claims.release(pseudonym, playerId);
             throw refused;
         }
     }
@@ -53,22 +52,22 @@ public class PlayerProfileCommandHandler {
     public void handle(PlayerProfileCommand.UpdatePlayerPseudonymCommand command) {
         Aggregate<PlayerProfileAggregate> profile = profiles.load(command.profileId().value());
         PlayerIdentifier playerId = command.playerId();
-        String previousKey = ProfileRules.pseudonymKey(profile.invoke(PlayerProfileAggregate::pseudonym));
-        String nextKey = ProfileRules.pseudonymKey(command.pseudonym());
-        boolean claimNeeded = ProfileRules.isValidPseudonym(command.pseudonym()) && !nextKey.equals(previousKey);
-        if (claimNeeded && !claims.claim(nextKey, playerId)) {
-            throw new PlayerProfileProblems.PseudonymTakenProblem(playerId, command.pseudonym());
+        Pseudonym previous = profile.invoke(PlayerProfileAggregate::pseudonym);
+        Pseudonym next = command.pseudonym();
+        boolean claimNeeded = !next.key().equals(previous.key());
+        if (claimNeeded && !claims.claim(next, playerId)) {
+            throw new PlayerProfileProblems.PseudonymTakenProblem(playerId, next);
         }
         try {
             profile.execute(aggregate -> aggregate.updatePseudonym(command));
         } catch (RuntimeException refused) {
             if (claimNeeded) {
-                claims.release(nextKey, playerId);
+                claims.release(next, playerId);
             }
             throw refused;
         }
         if (claimNeeded) {
-            claims.release(previousKey, playerId);
+            claims.release(previous, playerId);
         }
     }
 
@@ -76,28 +75,26 @@ public class PlayerProfileCommandHandler {
      * Pseudonyme initial unique : celui proposé s'il est libre, sinon d'autres tirages du générateur, puis un suffixe
      * dérivé de l'identifiant (le résultat est figé dans le fait, donc rejouable).
      */
-    private String claimInitialPseudonym(PlayerIdentifier playerId, String proposed) {
-        if (proposed == null || proposed.isBlank()) {
-            throw new PlayerProfileProblems.PseudonymBlankProblem(playerId, proposed);
-        }
-        if (claims.claim(ProfileRules.pseudonymKey(proposed), playerId)) {
+    private Pseudonym claimInitialPseudonym(PlayerIdentifier playerId, Pseudonym proposed) {
+        if (claims.claim(proposed, playerId)) {
             return proposed;
         }
         for (int attempt = 1; attempt <= INITIAL_PSEUDONYM_ATTEMPTS; attempt++) {
-            String candidate = PseudonymGenerator.generate(playerId.value(), attempt);
-            if (claims.claim(ProfileRules.pseudonymKey(candidate), playerId)) {
+            Pseudonym candidate = Pseudonym.proposedFor(playerId, attempt);
+            if (claims.claim(candidate, playerId)) {
                 return candidate;
             }
         }
-        String fallback = fallbackPseudonym(playerId);
-        if (!claims.claim(ProfileRules.pseudonymKey(fallback), playerId)) {
+        Pseudonym fallback = fallbackPseudonym(playerId);
+        if (!claims.claim(fallback, playerId)) {
             throw new PlayerProfileProblems.PseudonymTakenProblem(playerId, fallback);
         }
         return fallback;
     }
 
-    private static String fallbackPseudonym(PlayerIdentifier playerId) {
+    private static Pseudonym fallbackPseudonym(PlayerIdentifier playerId) {
         String fallback = "Player_" + Integer.toUnsignedString(playerId.value().hashCode(), 36);
-        return fallback.substring(0, Math.min(fallback.length(), ProfileRules.MAX_PSEUDONYM_CHARS));
+        int length = Math.min(fallback.length(), Pseudonym.MAX_LENGTH);
+        return new Pseudonym(fallback.substring(0, length));
     }
 }

@@ -2,33 +2,20 @@ package com.joutio.player.domain.event;
 
 import com.joutio.player.domain.identifier.GameIdentifier;
 import com.joutio.player.domain.identifier.PlayerIdentifier;
-import com.joutio.player.domain.identifier.PlayerConnectionIdentifier;
 import org.jmolecules.event.types.DomainEvent;
 
 import java.time.Instant;
 
 /**
- * Les faits de la présence d'un joueur ({@code PlayerPresenceAggregate}). Ses connexions viennent du BFF ; un
- * fait par passage de statut {@code ONLINE}, {@code IN_GAME} ou {@code OFFLINE}. Le passage hors ligne clôt par forfait
- * un duel en cours (game) et libère les salles du joueur (matchmaking).
+ * Les faits de la présence d'un joueur ({@code PlayerPresenceAggregate}) : un par passage de statut {@code ONLINE},
+ * {@code IN_GAME} ou {@code OFFLINE}. Le passage hors ligne clôt par forfait un duel en cours (game) et libère les salles
+ * du joueur (matchmaking).
  */
 public sealed interface PlayerPresenceEvent extends DomainEvent {
 
     PlayerIdentifier playerId();
 
-    /** Le joueur se connecte depuis un appareil ou un onglet. */
-    record PlayerConnectedEvent(PlayerIdentifier playerId,
-                                PlayerConnectionIdentifier connectionId,
-                                Instant connectedAt) implements PlayerPresenceEvent {
-    }
-
-    /** Le joueur ferme une de ses connexions. */
-    record PlayerDisconnectedEvent(PlayerIdentifier playerId,
-                                   PlayerConnectionIdentifier connectionId,
-                                   Instant disconnectedAt) implements PlayerPresenceEvent {
-    }
-
-    /** Le joueur passe en ligne : première connexion. */
+    /** Le joueur passe en ligne. */
     record PlayerWentOnlineEvent(PlayerIdentifier playerId, Instant at) implements PlayerPresenceEvent {
     }
 
@@ -42,7 +29,7 @@ public sealed interface PlayerPresenceEvent extends DomainEvent {
             implements PlayerPresenceEvent {
     }
 
-    /** Le joueur passe hors ligne : sa dernière connexion est fermée. */
+    /** Le joueur passe hors ligne, en partie ou non. */
     record PlayerWentOfflineEvent(PlayerIdentifier playerId, Instant at) implements PlayerPresenceEvent {
     }
 }

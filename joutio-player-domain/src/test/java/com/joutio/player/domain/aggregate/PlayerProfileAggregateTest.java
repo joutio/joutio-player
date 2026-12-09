@@ -5,7 +5,13 @@ import com.joutio.player.domain.event.PlayerProfileEvent;
 import com.joutio.player.domain.exception.PlayerProfileProblems;
 import com.joutio.player.domain.identifier.PlayerIdentifier;
 import com.joutio.player.domain.identifier.TopicIdentifier;
+import com.joutio.player.domain.model.AvatarOptions;
+import com.joutio.player.domain.model.BannerUrl;
+import com.joutio.player.domain.model.CountryCode;
 import com.joutio.player.domain.model.EquippedTitle;
+import com.joutio.player.domain.model.PlayerBio;
+import com.joutio.player.domain.model.Pseudonym;
+import com.joutio.player.domain.model.TitleTier;
 import org.axonframework.test.aggregate.AggregateTestFixture;
 import org.junit.jupiter.api.Test;
 
@@ -17,6 +23,8 @@ class PlayerProfileAggregateTest {
     private static final Instant NOW = Instant.parse("2026-12-09T10:00:00Z");
     private static final PlayerIdentifier PLAYER = new PlayerIdentifier("player-1");
     private static final PlayerIdentifier OTHER = new PlayerIdentifier("player-2");
+    private static final AvatarOptions AVATAR = new AvatarOptions("{\"seed\":1}");
+    private static final PlayerBio BIO = new PlayerBio("Hello");
 
     private final AggregateTestFixture<PlayerProfileAggregate> fixture =
             new AggregateTestFixture<>(PlayerProfileAggregate.class);
@@ -24,76 +32,63 @@ class PlayerProfileAggregateTest {
     @Test
     void updateAvatar_recordsTheNewAvatar() {
         fixture.given(created())
-                .when(PlayerProfileCommand.UpdatePlayerAvatarCommand.of(PLAYER, PLAYER, "{\"seed\":1}", NOW))
-                .expectEvents(new PlayerProfileEvent.PlayerAvatarUpdatedEvent(PLAYER, "{\"seed\":1}", NOW));
+                .when(PlayerProfileCommand.UpdatePlayerAvatarCommand.of(PLAYER, PLAYER, AVATAR, NOW))
+                .expectEvents(new PlayerProfileEvent.PlayerAvatarUpdatedEvent(PLAYER, AVATAR, NOW));
     }
 
     @Test
     void updateAvatar_unchanged_isANoOp() {
-        fixture.given(created(), new PlayerProfileEvent.PlayerAvatarUpdatedEvent(PLAYER, "a", NOW))
-                .when(PlayerProfileCommand.UpdatePlayerAvatarCommand.of(PLAYER, PLAYER, "a", NOW))
+        fixture.given(created(), new PlayerProfileEvent.PlayerAvatarUpdatedEvent(PLAYER, AVATAR, NOW))
+                .when(PlayerProfileCommand.UpdatePlayerAvatarCommand.of(PLAYER, PLAYER, AVATAR, NOW))
                 .expectNoEvents();
     }
 
     @Test
-    void updateBio_blank_clearsTheBio() {
-        fixture.given(created(), new PlayerProfileEvent.PlayerBioUpdatedEvent(PLAYER, "Hello", NOW))
-                .when(PlayerProfileCommand.UpdatePlayerBioCommand.of(PLAYER, PLAYER, " ", NOW))
+    void updateBio_null_clearsTheBio() {
+        fixture.given(created(), new PlayerProfileEvent.PlayerBioUpdatedEvent(PLAYER, BIO, NOW))
+                .when(PlayerProfileCommand.UpdatePlayerBioCommand.of(PLAYER, PLAYER, null, NOW))
                 .expectEvents(new PlayerProfileEvent.PlayerBioUpdatedEvent(PLAYER, null, NOW));
     }
 
     @Test
-    void updateBio_tooLong_isRejected() {
+    void updateBio_null_withoutBio_isANoOp() {
         fixture.given(created())
-                .when(PlayerProfileCommand.UpdatePlayerBioCommand.of(PLAYER, PLAYER, "x".repeat(301), NOW))
-                .expectException(PlayerProfileProblems.BioTooLongProblem.class);
+                .when(PlayerProfileCommand.UpdatePlayerBioCommand.of(PLAYER, PLAYER, null, NOW))
+                .expectNoEvents();
     }
 
     @Test
-    void updateCountry_isUpperCased() {
+    void updateCountry_recordsTheCountry() {
+        CountryCode france = new CountryCode("fr");
         fixture.given(created())
-                .when(PlayerProfileCommand.UpdatePlayerCountryCommand.of(PLAYER, PLAYER, "fr", NOW))
-                .expectEvents(new PlayerProfileEvent.PlayerCountryUpdatedEvent(PLAYER, "FR", NOW));
-    }
-
-    @Test
-    void updateCountry_unknown_isRejected() {
-        fixture.given(created())
-                .when(PlayerProfileCommand.UpdatePlayerCountryCommand.of(PLAYER, PLAYER, "ZZ", NOW))
-                .expectException(PlayerProfileProblems.InvalidCountryProblem.class);
+                .when(PlayerProfileCommand.UpdatePlayerCountryCommand.of(PLAYER, PLAYER, france, NOW))
+                .expectEvents(new PlayerProfileEvent.PlayerCountryUpdatedEvent(PLAYER, france, NOW));
     }
 
     @Test
     void updateBanner_recordsTheBanner() {
+        BannerUrl banner = new BannerUrl("https://img/b.png");
         fixture.given(created())
-                .when(PlayerProfileCommand.UpdatePlayerBannerCommand.of(PLAYER, PLAYER, "https://img/b.png", NOW))
-                .expectEvents(new PlayerProfileEvent.PlayerBannerUpdatedEvent(PLAYER, "https://img/b.png", NOW));
+                .when(PlayerProfileCommand.UpdatePlayerBannerCommand.of(PLAYER, PLAYER, banner, NOW))
+                .expectEvents(new PlayerProfileEvent.PlayerBannerUpdatedEvent(PLAYER, banner, NOW));
     }
 
     @Test
     void updateEquippedTitle_recordsTheTitle() {
-        EquippedTitle title = new EquippedTitle(new TopicIdentifier("topic-1"), "OR");
+        EquippedTitle title = new EquippedTitle(new TopicIdentifier("topic-1"), new TitleTier("OR"));
         fixture.given(created())
                 .when(PlayerProfileCommand.UpdatePlayerEquippedTitleCommand.of(PLAYER, PLAYER, title, NOW))
                 .expectEvents(new PlayerProfileEvent.PlayerEquippedTitleUpdatedEvent(PLAYER, title, NOW));
     }
 
     @Test
-    void updateEquippedTitle_malformedTier_isRejected() {
-        EquippedTitle title = new EquippedTitle(new TopicIdentifier("topic-1"), "gold");
-        fixture.given(created())
-                .when(PlayerProfileCommand.UpdatePlayerEquippedTitleCommand.of(PLAYER, PLAYER, title, NOW))
-                .expectException(PlayerProfileProblems.EquippedTitleInvalidProblem.class);
-    }
-
-    @Test
     void update_bySomeoneElse_isRejected() {
         fixture.given(created())
-                .when(PlayerProfileCommand.UpdatePlayerBioCommand.of(PLAYER, OTHER, "Hello", NOW))
+                .when(PlayerProfileCommand.UpdatePlayerBioCommand.of(PLAYER, OTHER, BIO, NOW))
                 .expectException(PlayerProfileProblems.ProfileNotOwnerProblem.class);
     }
 
     private static PlayerProfileEvent.PlayerProfileCreatedEvent created() {
-        return new PlayerProfileEvent.PlayerProfileCreatedEvent(PLAYER, "Player_one", NOW);
+        return new PlayerProfileEvent.PlayerProfileCreatedEvent(PLAYER, new Pseudonym("Player_one"), NOW);
     }
 }

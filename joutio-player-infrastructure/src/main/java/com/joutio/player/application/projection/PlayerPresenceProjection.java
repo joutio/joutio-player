@@ -19,8 +19,8 @@ import org.springframework.transaction.annotation.Transactional;
 import java.time.Instant;
 
 /**
- * Read model de la présence ({@code player_presence}) : seuls les passages de statut l'écrivent et sont émis à
- * {@link GetPresenceQuery} ; les connexions restent internes à l'agrégat (la version peut donc sauter).
+ * Read model de la présence ({@code player_presence}) : chaque passage de statut l'écrit et est émis à
+ * {@link GetPresenceQuery}.
  */
 @Component
 @ProcessingGroup("player-presence-projection")
