@@ -1,3 +1,14 @@
+## [0.3.0](https://github.com/joutio/joutio-player/compare/v0.2.0...v0.3.0) (2026-12-09)
+
+### ⚠ BREAKING CHANGES
+
+* **player:** presence commands and facts are renamed and the connection facts are gone; command, event and served
+record fields are value objects (same JSON); the event store must be reset.
+
+### Code Refactoring
+
+* **player:** model the player with value objects and a business-only presence ([6849a5f](https://github.com/joutio/joutio-player/commit/6849a5fcdb134f9e086421649afd0006b20c2057))
+
 ## [0.2.0](https://github.com/joutio/joutio-player/compare/v0.1.2...v0.2.0) (2026-12-09)
 
 ### ⚠ BREAKING CHANGES
