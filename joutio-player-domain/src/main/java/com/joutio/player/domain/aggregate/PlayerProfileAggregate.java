@@ -11,10 +11,13 @@ import com.joutio.player.domain.model.CountryCode;
 import com.joutio.player.domain.model.EquippedTitle;
 import com.joutio.player.domain.model.PlayerBio;
 import com.joutio.player.domain.model.Pseudonym;
+import com.joutio.player.domain.port.out.PseudonymClaimPort;
 import org.axonframework.commandhandling.CommandHandler;
 import org.axonframework.eventsourcing.EventSourcingHandler;
+import org.axonframework.modelling.command.AggregateCreationPolicy;
 import org.axonframework.modelling.command.AggregateIdentifier;
 import org.axonframework.modelling.command.AggregateLifecycle;
+import org.axonframework.modelling.command.CreationPolicy;
 import org.axonframework.spring.stereotype.Aggregate;
 import org.jmolecules.ddd.types.AggregateRoot;
 import org.jspecify.annotations.Nullable;
@@ -26,8 +29,8 @@ import java.util.Objects;
  * Le profil public d'un joueur ({@code profile:<joueur>}) : pseudonyme, avatar, bio, pays, bannière, titre porté.
  * Créé à l'inscription, modifié par le joueur seul, un champ par commande ; un fait par champ qui change.
  *
- * <p>L'unicité du pseudonyme est une règle ensembliste, hors de l'agrégat : {@code PlayerProfileCommandHandler}
- * (application) le réserve, puis appelle {@link #create} ou {@link #updatePseudonym}.</p>
+ * <p>Le pseudonyme est unique sans tenir compte de la casse : l'agrégat le réserve par {@link PseudonymClaimPort}
+ * (un {@code @AggregatePort}, injecté par Axon) avant d'émettre le fait, puis rend celui qu'il quitte.</p>
  */
 @Aggregate
 public class PlayerProfileAggregate implements AggregateRoot<PlayerProfileAggregate, PlayerProfileIdentifier> {
@@ -42,8 +45,9 @@ public class PlayerProfileAggregate implements AggregateRoot<PlayerProfileAggreg
     private BannerUrl bannerUrl;
     private EquippedTitle equippedTitle;
 
-    /** Profil vide, avant sa création ({@code Repository.loadOrCreate} du handler applicatif). */
-    public PlayerProfileAggregate() {
+    private static final int INITIAL_PSEUDONYM_ATTEMPTS = 10;
+
+    protected PlayerProfileAggregate() {
     }
 
     @Override
@@ -51,30 +55,44 @@ public class PlayerProfileAggregate implements AggregateRoot<PlayerProfileAggreg
         return profileId;
     }
 
-    /** Vrai une fois le profil créé : sa création est idempotente. */
-    public boolean exists() {
-        return profileId != null;
-    }
-
-    public Pseudonym pseudonym() {
-        return pseudonym;
-    }
-
-    /** Création avec le pseudonyme déjà réservé ; sans effet si le profil existe. */
-    public void create(PlayerIdentifier playerId, Pseudonym pseudonym, Instant createdAt) {
-        if (exists()) {
+    /**
+     * Idempotente : un rejeu de l'inscription ou du seed ne réserve ni n'émet rien si le profil existe. Le pseudonyme
+     * proposé est gardé s'il est libre, sinon d'autres tirages, puis un suffixe dérivé de l'identifiant.
+     */
+    @CommandHandler
+    @CreationPolicy(AggregateCreationPolicy.CREATE_IF_MISSING)
+    public void handle(PlayerProfileCommand.CreatePlayerProfileCommand command, PseudonymClaimPort claims) {
+        if (profileId != null) {
             return;
         }
+        Pseudonym initial = claimInitialPseudonym(command.playerId(), command.proposedPseudonym(), claims);
         AggregateLifecycle.apply(new PlayerProfileEvent.PlayerProfileCreatedEvent(
-                playerId,
-                pseudonym,
-                createdAt));
+                command.playerId(),
+                initial,
+                command.createdAt()));
     }
 
-    /** Pseudonyme déjà réservé par l'appelant ; sans effet s'il ne change pas. */
-    public void updatePseudonym(PlayerProfileCommand.UpdatePlayerPseudonymCommand command) {
+    /** Sans effet s'il ne change pas ; un changement de casse seule garde la réservation. */
+    @CommandHandler
+    public void handle(PlayerProfileCommand.UpdatePlayerPseudonymCommand command, PseudonymClaimPort claims) {
         requireOwner(command.requestedBy());
-        updatePseudonym(command.pseudonym(), command.updatedAt());
+        Pseudonym next = command.pseudonym();
+        if (next.equals(pseudonym)) {
+            return;
+        }
+        boolean claimNeeded = !next.key().equals(pseudonym.key());
+        if (claimNeeded && !claims.claim(next, playerId)) {
+            throw new PlayerProfileProblems.PseudonymTakenProblem(playerId, next);
+        }
+        Pseudonym previous = pseudonym;
+        AggregateLifecycle.apply(new PlayerProfileEvent.PlayerPseudonymUpdatedEvent(
+                playerId,
+                next,
+                previous,
+                command.updatedAt()));
+        if (claimNeeded) {
+            claims.release(previous, playerId);
+        }
     }
 
     @CommandHandler
@@ -113,17 +131,6 @@ public class PlayerProfileAggregate implements AggregateRoot<PlayerProfileAggreg
         }
     }
 
-    private void updatePseudonym(Pseudonym next, Instant updatedAt) {
-        if (next.equals(pseudonym)) {
-            return;
-        }
-        AggregateLifecycle.apply(new PlayerProfileEvent.PlayerPseudonymUpdatedEvent(
-                playerId,
-                next,
-                pseudonym,
-                updatedAt));
-    }
-
     private void updateAvatar(@Nullable AvatarOptions next, Instant updatedAt) {
         if (Objects.equals(next, avatarOptions)) {
             return;
@@ -157,6 +164,31 @@ public class PlayerProfileAggregate implements AggregateRoot<PlayerProfileAggreg
             return;
         }
         AggregateLifecycle.apply(new PlayerProfileEvent.PlayerEquippedTitleUpdatedEvent(playerId, next, updatedAt));
+    }
+
+    private static Pseudonym claimInitialPseudonym(PlayerIdentifier playerId,
+                                                   Pseudonym proposed,
+                                                   PseudonymClaimPort claims) {
+        if (claims.claim(proposed, playerId)) {
+            return proposed;
+        }
+        for (int attempt = 1; attempt <= INITIAL_PSEUDONYM_ATTEMPTS; attempt++) {
+            Pseudonym candidate = Pseudonym.proposedFor(playerId, attempt);
+            if (claims.claim(candidate, playerId)) {
+                return candidate;
+            }
+        }
+        Pseudonym fallback = fallbackPseudonym(playerId);
+        if (!claims.claim(fallback, playerId)) {
+            throw new PlayerProfileProblems.PseudonymTakenProblem(playerId, fallback);
+        }
+        return fallback;
+    }
+
+    private static Pseudonym fallbackPseudonym(PlayerIdentifier playerId) {
+        String fallback = "Player_" + Integer.toUnsignedString(playerId.value().hashCode(), 36);
+        int length = Math.min(fallback.length(), Pseudonym.MAX_LENGTH);
+        return new Pseudonym(fallback.substring(0, length));
     }
 
     @EventSourcingHandler

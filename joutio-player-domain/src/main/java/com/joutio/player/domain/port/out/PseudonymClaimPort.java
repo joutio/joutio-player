@@ -2,14 +2,16 @@ package com.joutio.player.domain.port.out;
 
 import com.joutio.player.domain.identifier.PlayerIdentifier;
 import com.joutio.player.domain.model.Pseudonym;
+import com.joutio.microservice.core.domain.port.AggregatePort;
 import org.jmolecules.architecture.hexagonal.SecondaryPort;
 
 /**
- * Réservation des pseudonymes, sans tenir compte de la casse ({@link Pseudonym#key()}). Chaque écriture est
- * commitée dans sa propre transaction : un conflit n'interrompt pas celle de la commande, et une réservation rendue
- * après un échec le reste.
+ * Réservation des pseudonymes, sans tenir compte de la casse ({@link Pseudonym#key()}), reçue par les handlers de
+ * {@code PlayerProfileAggregate}. Chaque écriture est commitée dans sa propre transaction : un conflit n'interrompt pas
+ * celle de la commande.
  */
 @SecondaryPort
+@AggregatePort
 public interface PseudonymClaimPort {
 
     /** Réserve le pseudonyme pour le joueur ; vrai s'il est à lui (libre, ou déjà le sien). */

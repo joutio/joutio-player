@@ -16,16 +16,15 @@ import java.time.Instant;
 
 /**
  * Le profil public d'un joueur : une commande par champ, envoyée par le joueur lui-même ({@code requestedBy}). La
- * création et le pseudonyme passent par {@code PlayerProfileCommandHandler} (application), qui réserve le pseudonyme ;
- * les autres vont à l'agrégat.
+ * création et le pseudonyme réservent le pseudonyme ({@code PseudonymClaimPort}, reçu par l'agrégat).
  */
 public sealed interface PlayerProfileCommand {
 
     PlayerProfileIdentifier profileId();
 
     /**
-     * Création idempotente, à l'inscription (identity) ou pour le compte système ; le pseudonyme proposé est réservé
-     * par {@code PlayerProfileCommandHandler}, ou remplacé s'il est pris.
+     * Création idempotente, à l'inscription (identity) ou pour le compte système ; le pseudonyme proposé est réservé,
+     * ou remplacé s'il est pris.
      */
     @Command
     record CreatePlayerProfileCommand(@TargetAggregateIdentifier PlayerProfileIdentifier profileId,
@@ -44,7 +43,7 @@ public sealed interface PlayerProfileCommand {
         }
     }
 
-    /** Nouveau pseudonyme, réservé par {@code PlayerProfileCommandHandler} avant l'agrégat. */
+    /** Nouveau pseudonyme, réservé avant le fait ; l'ancien est rendu. */
     @Command
     record UpdatePlayerPseudonymCommand(@TargetAggregateIdentifier PlayerProfileIdentifier profileId,
                                         PlayerIdentifier playerId,

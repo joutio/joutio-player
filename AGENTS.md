@@ -33,9 +33,9 @@ Les commandes portent l'heure ; une commande par champ, jamais de correctif.
   Les agrégats ne gardent que le droit (`requireOwner`) et l'idempotence. Sérialisés par leur valeur : le JSON ne
   change pas.
 - **Pseudonyme** (`Pseudonym`) : 3–20 caractères `[A-Za-z][A-Za-z0-9_]*`, unique sans tenir compte de la casse
-  (`key()`). Règle ensembliste hors de l'agrégat : `PlayerProfileCommandHandler` (application) traite la création et
-  `UpdatePlayerPseudonymCommand`, réserve le pseudonyme (`PseudonymClaimPort`, table `pseudonym_claim`, transaction
-  propre), appelle l'agrégat par son `Repository`, puis rend le nouveau si l'agrégat refuse ou l'ancien s'il accepte.
+  (`key()`). Règle ensembliste : les handlers de création et de `UpdatePlayerPseudonymCommand` de l'agrégat
+  reçoivent `PseudonymClaimPort` (`@AggregatePort`, table `pseudonym_claim`, transaction propre), vérifient le droit,
+  réservent le nouveau pseudonyme, émettent le fait, puis rendent l'ancien.
   Pseudonyme initial : `Pseudonym.proposedFor(joueur, tentative)` (déterministe), d'autres tirages s'il est pris, puis
   `Player_<suffixe>`. Compte système : `JoutioBot` (`ProfileDataSeeder`).
 - **Titre porté** : valeur `EquippedTitle(topicId, TitleTier)`, sans libellé (le client compose « palier · sujet »
