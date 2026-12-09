@@ -16,8 +16,9 @@ import org.springframework.transaction.support.TransactionTemplate;
 import java.time.Instant;
 
 /**
- * Réservation des pseudonymes. Chaque écriture a sa propre transaction ({@code REQUIRES_NEW}) : une clé déjà prise
- * lève une violation d'unicité qui n'interrompt pas la transaction de la commande appelante.
+ * Réservation des pseudonymes. Une réservation a sa propre transaction ({@code REQUIRES_NEW}) : une clé déjà prise lève
+ * une violation d'unicité qui n'interrompt pas la transaction de la commande, et le tirage initial peut réessayer. Le
+ * rendu de l'ancien pseudonyme suit la transaction de la commande : annulé avec elle, le joueur le garde.
  */
 @Component
 @SecondaryAdapter
@@ -42,9 +43,9 @@ public class PseudonymClaimAdapter implements PseudonymClaimPort {
     }
 
     @Override
+    @Transactional
     public void release(Pseudonym pseudonym, PlayerIdentifier playerId) {
-        ownTransaction.executeWithoutResult(status ->
-                claims.deleteByPseudonymKeyAndPlayerId(pseudonym.key(), playerId.value()));
+        claims.deleteByPseudonymKeyAndPlayerId(pseudonym.key(), playerId.value());
     }
 
     @Override
