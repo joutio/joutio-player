@@ -7,13 +7,12 @@ import java.util.List;
 /** Lectures du profil public et des réglages. */
 public interface ProfileQuery {
 
-    /** Le profil public ({@link PlayerProfile}, {@code null} s'il n'existe pas), puis chaque {@code PlayerProfileEvent}. */
+    /** Le profil public ({@link PlayerProfile}, {@code null} s'il n'existe pas), puis sa valeur à chaque changement. */
     record GetProfileQuery(PlayerIdentifier playerId) implements ProfileQuery {
     }
 
     /**
-     * Les réglages privés ({@link PlayerSettings}, valeurs par défaut à la version -1 avant tout réglage), puis chaque
-     * {@code PlayerSettingsEvent}.
+     * Les réglages privés ({@link PlayerSettings}, valeurs par défaut à la version -1 avant tout réglage), puis sa valeur à chaque changement.
      */
     record GetProfileSettingsQuery(PlayerIdentifier playerId) implements ProfileQuery {
     }

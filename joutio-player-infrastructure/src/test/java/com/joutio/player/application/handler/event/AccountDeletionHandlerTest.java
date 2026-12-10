@@ -48,8 +48,8 @@ class AccountDeletionHandlerTest {
         handler.on(new UserAccountDeletedEvent(new UserIdentifier(PLAYER.value()),
                 new AccountDeletionIdentifier("deletion-1"), NOW));
 
-        verify(popularity).followerLost(FRIEND, NOW);
-        verify(popularity).followingLost(FAN, NOW);
+        verify(popularity).followerLost(FRIEND);
+        verify(popularity).followingLost(FAN);
         verify(relations).deleteInvolving(PLAYER);
         verify(profiles).delete(PLAYER);
         verify(presences).delete(PLAYER);

@@ -63,15 +63,15 @@ Les commandes portent l'heure ; une commande par champ, jamais de correctif.
 
 ## Lectures
 
-Le `@QueryHandler` renvoie le record de `domain/query` (`@QueryModel`), `null` s'il n'existe pas ; la projection émet
-ensuite chaque fait en `EventEnvelope`, à sa séquence.
+Le `@QueryHandler` renvoie le record de `domain/query` (`@QueryModel`), `null` s'il n'existe pas ; la projection pousse
+ensuite le record entier à chaque changement, à sa séquence.
 
 | Projection (groupe) | Table | Ressource |
 |---|---|---|
-| `PlayerProfileProjection` (`player-profile-projection`) | `player_profile` | `profile` → `PlayerProfile` (`PlayerProfile.apply`), puis `PlayerProfileEvent` |
-| `PlayerSettingsProjection` (`player-settings-projection`) | `player_settings` | `profile-settings` → `PlayerSettings` (défauts à la version -1), puis `PlayerSettingsEvent` |
-| `RelationProjection` (`relation-projection`) | `player_follow`, `player_block`, `player_topic_follow` (une ligne par paire, gardée après la fin), `player_popularity` | `player-follow`, `player-block`, `topic-follow` et leurs faits ; `player-popularity` → `PlayerPopularity` (à zéro, version -1, sans ligne), puis `PlayerPopularityUpdatedEvent` à la version de la ligne (`@Version`) ; `@ResetHandler` efface tout avant un rejeu |
-| `PlayerPresenceProjection` (`player-presence-projection`) | `player_presence` (statut et partie en cours, jamais servie) | `presence` → `PlayerPresence` (hors ligne à la version -1), puis chacun de ses faits |
+| `PlayerProfileProjection` (`player-profile-projection`) | `player_profile` | `profile` → `PlayerProfile` (`PlayerProfile.apply`) |
+| `PlayerSettingsProjection` (`player-settings-projection`) | `player_settings` | `profile-settings` → `PlayerSettings` (défauts à la version -1) |
+| `RelationProjection` (`relation-projection`) | `player_follow`, `player_block`, `player_topic_follow` (une ligne par paire, gardée après la fin), `player_popularity` | `player-follow`, `player-block`, `topic-follow` ; `player-popularity` → `PlayerPopularity` (à zéro, version -1, sans ligne), à la version de la ligne (`@Version`) ; `@ResetHandler` efface tout avant un rejeu |
+| `PlayerPresenceProjection` (`player-presence-projection`) | `player_presence` (statut et partie en cours, jamais servie) | `presence` → `PlayerPresence` (hors ligne à la version -1) |
 
 Autres lectures : `ProfileQuery` (`GetProfileSuggestionsQuery`, `CountImageReferencesQuery`,
 `CheckPseudonymAvailabilityQuery`), `RelationQuery` (`GetFollowsQuery(SearchRequest)` → `SearchResponse<PlayerFollow>`,

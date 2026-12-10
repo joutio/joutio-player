@@ -29,21 +29,22 @@ class PlayerPresenceProjectionTest {
     private final PlayerPresenceProjection projection = new PlayerPresenceProjection(presences, emitter);
 
     @Test
-    void inGame_keepsTheGame_andEmitsTheFact() {
+    void inGame_keepsTheGame_andPushesThePresence() {
         when(presences.find(PLAYER)).thenReturn(Optional.of(new PlayerPresence(PLAYER, PlayerPresenceStatus.ONLINE,
                 NOW, 1)));
 
-        projection.on(new PlayerPresenceEvent.PlayerWentInGameEvent(PLAYER, GAME, NOW), 3, NOW);
+        projection.on(new PlayerPresenceEvent.PlayerWentInGameEvent(PLAYER, GAME, NOW), 3);
 
         verify(presences).save(new PlayerPresence(PLAYER, PlayerPresenceStatus.IN_GAME, NOW, 3), GAME);
-        verify(emitter).emit(eq(com.joutio.player.domain.query.PlayerPresenceQuery.GetPresenceQuery.class), any(), any(Object.class));
+        verify(emitter).emit(eq(com.joutio.player.domain.query.PlayerPresenceQuery.GetPresenceQuery.class), any(),
+                eq(new PlayerPresence(PLAYER, PlayerPresenceStatus.IN_GAME, NOW, 3)));
     }
 
     @Test
     void firstConnection_startsFromOffline() {
         when(presences.find(PLAYER)).thenReturn(Optional.empty());
 
-        projection.on(new PlayerPresenceEvent.PlayerWentOnlineEvent(PLAYER, NOW), 1, NOW);
+        projection.on(new PlayerPresenceEvent.PlayerWentOnlineEvent(PLAYER, NOW), 1);
 
         verify(presences).save(new PlayerPresence(PLAYER, PlayerPresenceStatus.ONLINE, NOW, 1), null);
     }

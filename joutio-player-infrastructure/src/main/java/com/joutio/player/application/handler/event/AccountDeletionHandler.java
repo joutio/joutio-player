@@ -92,9 +92,9 @@ public class AccountDeletionHandler {
     /** L'autre joueur du suivi ne compte plus le joueur supprimé. */
     private void forget(PlayerIdentifier deleted, PlayerFollow follow, UserAccountDeletedEvent event) {
         if (follow.followerId().equals(deleted)) {
-            popularity.followerLost(follow.followedId(), event.deletedAt());
+            popularity.followerLost(follow.followedId());
         } else {
-            popularity.followingLost(follow.followerId(), event.deletedAt());
+            popularity.followingLost(follow.followerId());
         }
     }
 }

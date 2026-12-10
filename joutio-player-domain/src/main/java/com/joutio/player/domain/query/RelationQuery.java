@@ -7,17 +7,17 @@ import com.joutio.microservice.core.infrastructure.in.api.request.SearchRequest;
 /** Lectures des suivis de joueurs et de sujets, des blocages et de la popularité. */
 public interface RelationQuery {
 
-    /** Le suivi ({@link PlayerFollow}, {@code null} s'il n'a jamais existé), puis chaque {@code PlayerFollowEvent}. */
+    /** Le suivi ({@link PlayerFollow}, {@code null} s'il n'a jamais existé), puis sa valeur à chaque changement. */
     record GetPlayerFollowQuery(PlayerIdentifier followerId, PlayerIdentifier followedId) implements RelationQuery {
     }
 
-    /** Le blocage ({@link PlayerBlock}, {@code null} s'il n'a jamais existé), puis chaque {@code PlayerBlockEvent}. */
+    /** Le blocage ({@link PlayerBlock}, {@code null} s'il n'a jamais existé), puis sa valeur à chaque changement. */
     record GetPlayerBlockQuery(PlayerIdentifier blockerId, PlayerIdentifier blockedId) implements RelationQuery {
     }
 
     /**
      * La popularité ({@link PlayerPopularity}, à zéro et à la version -1 tant que personne ne le suit ni n'est suivi),
-     * puis chaque {@link PlayerPopularityEvent}.
+     * puis la ligne entière à chaque changement.
      */
     record GetPlayerPopularityQuery(PlayerIdentifier playerId) implements RelationQuery {
     }
@@ -31,8 +31,7 @@ public interface RelationQuery {
     }
 
     /**
-     * Le suivi d'un sujet ({@link PlayerTopicFollow}, {@code null} s'il n'a jamais existé), puis chaque
-     * {@code PlayerTopicFollowEvent}.
+     * Le suivi d'un sujet ({@link PlayerTopicFollow}, {@code null} s'il n'a jamais existé), puis sa valeur à chaque changement.
      */
     record GetPlayerTopicFollowQuery(PlayerIdentifier playerId, TopicIdentifier topicId) implements RelationQuery {
     }

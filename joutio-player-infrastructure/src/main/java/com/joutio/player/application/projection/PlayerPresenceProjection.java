@@ -2,21 +2,17 @@ package com.joutio.player.application.projection;
 
 import com.joutio.player.domain.event.PlayerPresenceEvent;
 import com.joutio.player.domain.identifier.GameIdentifier;
-import com.joutio.player.domain.identifier.PlayerPresenceIdentifier;
 import com.joutio.player.domain.port.out.PlayerPresenceRepositoryPort;
 import com.joutio.player.domain.query.PlayerPresence;
 import com.joutio.player.domain.query.PlayerPresenceQuery.GetPresenceQuery;
 import org.jspecify.annotations.Nullable;
-import com.joutio.microservice.core.domain.model.event.EventEnvelope;
 import org.axonframework.config.ProcessingGroup;
 import org.axonframework.eventhandling.EventHandler;
 import org.axonframework.eventhandling.SequenceNumber;
-import org.axonframework.eventhandling.Timestamp;
 import org.axonframework.queryhandling.QueryUpdateEmitter;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.time.Instant;
 
 /**
  * Read model de la présence ({@code player_presence}) : chaque passage de statut l'écrit et est émis à
@@ -36,38 +32,33 @@ public class PlayerPresenceProjection {
 
     @EventHandler
     @Transactional
-    public void on(PlayerPresenceEvent.PlayerWentOnlineEvent event, @SequenceNumber long sequence,
-                   @Timestamp Instant at) {
-        change(event, null, sequence, at);
+    public void on(PlayerPresenceEvent.PlayerWentOnlineEvent event, @SequenceNumber long sequence) {
+        change(event, null, sequence);
     }
 
     @EventHandler
     @Transactional
-    public void on(PlayerPresenceEvent.PlayerWentInGameEvent event, @SequenceNumber long sequence,
-                   @Timestamp Instant at) {
-        change(event, event.gameId(), sequence, at);
+    public void on(PlayerPresenceEvent.PlayerWentInGameEvent event, @SequenceNumber long sequence) {
+        change(event, event.gameId(), sequence);
     }
 
     @EventHandler
     @Transactional
-    public void on(PlayerPresenceEvent.PlayerWentOutOfGameEvent event, @SequenceNumber long sequence,
-                   @Timestamp Instant at) {
-        change(event, null, sequence, at);
+    public void on(PlayerPresenceEvent.PlayerWentOutOfGameEvent event, @SequenceNumber long sequence) {
+        change(event, null, sequence);
     }
 
     @EventHandler
     @Transactional
-    public void on(PlayerPresenceEvent.PlayerWentOfflineEvent event, @SequenceNumber long sequence,
-                   @Timestamp Instant at) {
-        change(event, null, sequence, at);
+    public void on(PlayerPresenceEvent.PlayerWentOfflineEvent event, @SequenceNumber long sequence) {
+        change(event, null, sequence);
     }
 
-    private void change(PlayerPresenceEvent event, @Nullable GameIdentifier gameId, long sequence, Instant at) {
+    private void change(PlayerPresenceEvent event, @Nullable GameIdentifier gameId, long sequence) {
         PlayerPresence current = presences.find(event.playerId())
                 .orElseGet(() -> PlayerPresence.offline(event.playerId()));
-        presences.save(current.apply(event, sequence), gameId);
-        String presenceId = PlayerPresenceIdentifier.of(event.playerId()).value();
-        EventEnvelope envelope = EventEnvelope.of(presenceId, sequence, at, event);
-        emitter.emit(GetPresenceQuery.class, query -> query.playerId().equals(event.playerId()), envelope);
+        PlayerPresence next = current.apply(event, sequence);
+        presences.save(next, gameId);
+        emitter.emit(GetPresenceQuery.class, query -> query.playerId().equals(event.playerId()), next);
     }
 }
