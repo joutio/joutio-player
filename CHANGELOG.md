@@ -1,3 +1,13 @@
+## [0.4.0](https://github.com/joutio/joutio-player/compare/v0.3.1...v0.4.0) (2026-12-10)
+
+### ⚠ BREAKING CHANGES
+
+* **player:** live query updates carry the query record; the read-only event types are removed.
+
+### Features
+
+* **player:** emit the whole player values to their live queries ([89e6681](https://github.com/joutio/joutio-player/commit/89e66813d639550a6eaee4c161639e26e3c51813))
+
 ## [0.3.1](https://github.com/joutio/joutio-player/compare/v0.3.0...v0.3.1) (2026-12-09)
 
 ### Bug Fixes
