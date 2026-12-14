@@ -42,10 +42,12 @@ public class PlayerFollowAggregate implements AggregateRoot<PlayerFollowAggregat
         if (followed) {
             return;
         }
-        AggregateLifecycle.apply(new PlayerFollowEvent.PlayerFollowedEvent(
-                command.followerId(),
-                command.followedId(),
-                command.followedAt()));
+        AggregateLifecycle.apply(
+                new PlayerFollowEvent.PlayerFollowedEvent(
+                        command.followerId(),
+                        command.followedId(),
+                        command.followedAt())
+        );
     }
 
     @CommandHandler
