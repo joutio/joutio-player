@@ -1,3 +1,16 @@
+## [0.5.0](https://github.com/joutio/joutio-player/compare/v0.4.4...v0.5.0) (2026-12-23)
+
+### ⚠ BREAKING CHANGES
+
+* domain contracts reshaped for the BFF screens; interests and onboarding removed; schema reset (V1 only).
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01SY4koa9iWd37JKs7uutTNQ
+
+### Features
+
+* judge profile, locker, follows and blocks in the service and serve player reads ([8e986f5](https://github.com/joutio/joutio-player/commit/8e986f5fe95c90f66e9ccf9f4f9e9729d4208ece))
+
 ## [0.4.4](https://github.com/joutio/joutio-player/compare/v0.4.3...v0.4.4) (2026-12-15)
 
 ### Bug Fixes
