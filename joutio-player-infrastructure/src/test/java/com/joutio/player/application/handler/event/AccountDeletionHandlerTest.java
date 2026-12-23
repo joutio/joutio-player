@@ -1,17 +1,18 @@
 package com.joutio.player.application.handler.event;
 
-import com.joutio.player.application.service.PlayerPopularityService;
-import com.joutio.player.domain.identifier.PlayerIdentifier;
-import com.joutio.player.domain.port.out.PlayerPopularityRepositoryPort;
-import com.joutio.player.domain.port.out.PlayerPresenceRepositoryPort;
-import com.joutio.player.domain.port.out.ProfileRepositoryPort;
-import com.joutio.player.domain.port.out.PseudonymClaimPort;
-import com.joutio.player.domain.port.out.RelationRepositoryPort;
-import com.joutio.player.domain.query.PlayerFollow;
 import com.joutio.axon.autoconfigure.erasure.AxonEventStoreErasureService;
 import com.joutio.identity.domain.event.UserEvent.UserAccountDeletedEvent;
 import com.joutio.identity.domain.identifier.AccountDeletionIdentifier;
 import com.joutio.identity.domain.identifier.UserIdentifier;
+import com.joutio.player.application.port.out.PlayerLockerRepositoryPort;
+import com.joutio.player.application.port.out.PlayerPopularityRepositoryPort;
+import com.joutio.player.application.port.out.PlayerPresenceRepositoryPort;
+import com.joutio.player.application.port.out.ProfileRepositoryPort;
+import com.joutio.player.application.port.out.PseudonymClaimPort;
+import com.joutio.player.application.port.out.RelationRepositoryPort;
+import com.joutio.player.application.service.PlayerPopularityService;
+import com.joutio.player.domain.identifier.PlayerIdentifier;
+import com.joutio.player.domain.query.PlayerFollow;
 import org.junit.jupiter.api.Test;
 
 import java.time.Instant;
@@ -31,12 +32,13 @@ class AccountDeletionHandlerTest {
     private final ProfileRepositoryPort profiles = mock(ProfileRepositoryPort.class);
     private final RelationRepositoryPort relations = mock(RelationRepositoryPort.class);
     private final PlayerPresenceRepositoryPort presences = mock(PlayerPresenceRepositoryPort.class);
+    private final PlayerLockerRepositoryPort lockers = mock(PlayerLockerRepositoryPort.class);
     private final PlayerPopularityRepositoryPort popularities = mock(PlayerPopularityRepositoryPort.class);
     private final PseudonymClaimPort claims = mock(PseudonymClaimPort.class);
     private final PlayerPopularityService popularity = mock(PlayerPopularityService.class);
     private final AxonEventStoreErasureService eventStore = mock(AxonEventStoreErasureService.class);
     private final AccountDeletionHandler handler = new AccountDeletionHandler(profiles, relations, presences,
-            popularities, claims, popularity, eventStore);
+            lockers, popularities, claims, popularity, eventStore);
 
     @Test
     void erasesThePlayer_andTheOthersStopCountingHim() {
@@ -53,12 +55,14 @@ class AccountDeletionHandlerTest {
         verify(relations).deleteInvolving(PLAYER);
         verify(profiles).delete(PLAYER);
         verify(presences).delete(PLAYER);
+        verify(lockers).delete(PLAYER);
         verify(popularities).delete(PLAYER);
         verify(claims).releaseAll(PLAYER);
         verify(eventStore).eraseAggregates(List.of(
                 "profile:player-1",
                 "settings:player-1",
                 "presence:player-1",
+                "locker:player-1",
                 "follow:player-1:player-2",
                 "follow:player-3:player-1",
                 "follow:player-1:player-3"));

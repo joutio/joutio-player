@@ -40,14 +40,31 @@ public interface RelationQuery {
     record GetFollowedTopicsQuery(PlayerIdentifier playerId) implements RelationQuery {
     }
 
-    /** Blocages en cours de {@code blockerId}, du plus récent au plus ancien ({@code List<PlayerBlock>}). */
-    record GetBlockedPlayersQuery(PlayerIdentifier blockerId) implements RelationQuery {
+    /**
+     * Veille des sujets suivis du joueur : aucune valeur initiale ({@code null}), puis chaque suivi ou fin de suivi du
+     * joueur ({@link PlayerTopicFollow}).
+     */
+    record WatchFollowedTopicsQuery(PlayerIdentifier playerId) implements RelationQuery {
     }
 
     /**
-     * Joueurs en relation de blocage avec {@code playerId}, dans un sens ou dans l'autre
-     * ({@code List<PlayerIdentifier>}) : le blocage est symétrique pour les défis, les abonnements et l'appariement.
+     * Veille des suivis qui touchent le joueur : aucune valeur initiale ({@code null}), puis chaque suivi ou fin de
+     * suivi dont il est le suiveur ou le suivi ({@link PlayerFollow}).
      */
-    record GetBlockRelationsQuery(PlayerIdentifier playerId) implements RelationQuery {
+    record WatchFollowsQuery(PlayerIdentifier playerId) implements RelationQuery {
+    }
+
+    /**
+     * Veille des blocages qui touchent le joueur : aucune valeur initiale ({@code null}), puis chaque blocage ou levée
+     * dont il est le bloqueur ou le bloqué ({@link PlayerBlock}).
+     */
+    record WatchBlocksQuery(PlayerIdentifier playerId) implements RelationQuery {
+    }
+
+    /**
+     * Les blocages en cours ({@code SearchResponse<PlayerBlock>}), par la recherche du SDK. Filtre : {@code blockerId}
+     * ({@code EQUALS}), les joueurs que l'on bloque. Tri par défaut : {@code changedAt}, plus récents d'abord.
+     */
+    record GetBlocksQuery(SearchRequest request) implements RelationQuery {
     }
 }

@@ -1,7 +1,7 @@
 package com.joutio.player.infrastructure.out.persistence.adapter;
 
+import com.joutio.player.application.port.out.PlayerPopularityRepositoryPort;
 import com.joutio.player.domain.identifier.PlayerIdentifier;
-import com.joutio.player.domain.port.out.PlayerPopularityRepositoryPort;
 import com.joutio.player.domain.query.PlayerPopularity;
 import com.joutio.player.infrastructure.out.persistence.entity.PlayerPopularityJpaEntity;
 import com.joutio.player.infrastructure.out.persistence.repository.PlayerPopularityJpaRepository;

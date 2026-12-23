@@ -25,7 +25,9 @@ class DerivedQueriesTest {
                         PlayerTopicFollowJpaRepository.class,
                         PlayerPopularityJpaRepository.class,
                         PlayerPresenceJpaRepository.class,
-                        PseudonymClaimJpaRepository.class)
+                        PseudonymClaimJpaRepository.class,
+                        PlayerLockerJpaRepository.class,
+                        CommandBlockJpaRepository.class)
                 .flatMap(repository -> Arrays.stream(repository.getDeclaredMethods()));
     }
 

@@ -1,14 +1,13 @@
 package com.joutio.player.application.handler.query;
 
+import com.joutio.player.application.port.out.ProfileRepositoryPort;
+import com.joutio.player.application.port.out.PseudonymClaimPort;
 import com.joutio.player.domain.model.Pseudonym;
-import com.joutio.player.domain.port.out.ProfileRepositoryPort;
-import com.joutio.player.domain.port.out.PseudonymClaimPort;
 import com.joutio.player.domain.query.ImageReferenceCount;
 import com.joutio.player.domain.query.PlayerProfile;
 import com.joutio.player.domain.query.PlayerSettings;
 import com.joutio.player.domain.query.ProfileQuery;
 import com.joutio.player.domain.query.PseudonymAvailability;
-
 import org.axonframework.queryhandling.QueryHandler;
 import org.jspecify.annotations.Nullable;
 import org.springframework.stereotype.Component;
@@ -30,6 +29,11 @@ public class ProfileQueryHandler {
     @QueryHandler
     public @Nullable PlayerProfile handle(ProfileQuery.GetProfileQuery query) {
         return profiles.findProfile(query.playerId()).orElse(null);
+    }
+
+    @QueryHandler
+    public List<PlayerProfile> handle(ProfileQuery.GetProfilesByIdsQuery query) {
+        return profiles.findProfiles(query.playerIds());
     }
 
     /** Valeurs par défaut à la version -1 tant que le joueur n'a rien réglé. */

@@ -1,23 +1,25 @@
 package com.joutio.player.application.handler.event;
 
+import com.joutio.axon.autoconfigure.erasure.AxonEventStoreErasureService;
+import com.joutio.identity.domain.event.UserEvent.UserAccountDeletedEvent;
+import com.joutio.player.application.port.out.PlayerPopularityRepositoryPort;
+import com.joutio.player.application.port.out.PlayerLockerRepositoryPort;
+import com.joutio.player.application.port.out.PlayerPresenceRepositoryPort;
+import com.joutio.player.application.port.out.ProfileRepositoryPort;
+import com.joutio.player.application.port.out.PseudonymClaimPort;
+import com.joutio.player.application.port.out.RelationRepositoryPort;
 import com.joutio.player.application.service.PlayerPopularityService;
 import com.joutio.player.domain.identifier.PlayerBlockIdentifier;
 import com.joutio.player.domain.identifier.PlayerFollowIdentifier;
 import com.joutio.player.domain.identifier.PlayerIdentifier;
+import com.joutio.player.domain.identifier.PlayerLockerIdentifier;
 import com.joutio.player.domain.identifier.PlayerPresenceIdentifier;
 import com.joutio.player.domain.identifier.PlayerProfileIdentifier;
 import com.joutio.player.domain.identifier.PlayerSettingsIdentifier;
 import com.joutio.player.domain.identifier.PlayerTopicFollowIdentifier;
-import com.joutio.player.domain.port.out.PlayerPopularityRepositoryPort;
-import com.joutio.player.domain.port.out.PlayerPresenceRepositoryPort;
-import com.joutio.player.domain.port.out.ProfileRepositoryPort;
-import com.joutio.player.domain.port.out.PseudonymClaimPort;
-import com.joutio.player.domain.port.out.RelationRepositoryPort;
 import com.joutio.player.domain.query.PlayerBlock;
 import com.joutio.player.domain.query.PlayerFollow;
 import com.joutio.player.domain.query.PlayerTopicFollow;
-import com.joutio.axon.autoconfigure.erasure.AxonEventStoreErasureService;
-import com.joutio.identity.domain.event.UserEvent.UserAccountDeletedEvent;
 import org.axonframework.config.ProcessingGroup;
 import org.axonframework.eventhandling.EventHandler;
 import org.springframework.stereotype.Component;
@@ -27,7 +29,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Effacement du joueur à la suppression de son compte : profil, réglages, présence, suivis, blocages, popularité et
+ * Effacement du joueur à la suppression de son compte : profil, réglages, présence, casier, suivis, blocages, popularité et
  * pseudonyme, puis ses agrégats dans l'event store. Les joueurs qu'il suivait ou qui le suivaient ne le comptent plus.
  */
 @Component
@@ -37,6 +39,7 @@ public class AccountDeletionHandler {
     private final ProfileRepositoryPort profiles;
     private final RelationRepositoryPort relations;
     private final PlayerPresenceRepositoryPort presences;
+    private final PlayerLockerRepositoryPort lockers;
     private final PlayerPopularityRepositoryPort popularities;
     private final PseudonymClaimPort claims;
     private final PlayerPopularityService popularity;
@@ -45,6 +48,7 @@ public class AccountDeletionHandler {
     public AccountDeletionHandler(ProfileRepositoryPort profiles,
                                   RelationRepositoryPort relations,
                                   PlayerPresenceRepositoryPort presences,
+                                  PlayerLockerRepositoryPort lockers,
                                   PlayerPopularityRepositoryPort popularities,
                                   PseudonymClaimPort claims,
                                   PlayerPopularityService popularity,
@@ -52,6 +56,7 @@ public class AccountDeletionHandler {
         this.profiles = profiles;
         this.relations = relations;
         this.presences = presences;
+        this.lockers = lockers;
         this.popularities = popularities;
         this.claims = claims;
         this.popularity = popularity;
@@ -70,6 +75,7 @@ public class AccountDeletionHandler {
         aggregateIds.add(PlayerProfileIdentifier.of(playerId).value());
         aggregateIds.add(PlayerSettingsIdentifier.of(playerId).value());
         aggregateIds.add(PlayerPresenceIdentifier.of(playerId).value());
+        aggregateIds.add(PlayerLockerIdentifier.of(playerId).value());
         follows.forEach(follow ->
                 aggregateIds.add(PlayerFollowIdentifier.between(follow.followerId(), follow.followedId()).value()));
         blocks.forEach(block ->
@@ -84,6 +90,7 @@ public class AccountDeletionHandler {
         relations.deleteInvolving(playerId);
         profiles.delete(playerId);
         presences.delete(playerId);
+        lockers.delete(playerId);
         popularities.delete(playerId);
         claims.releaseAll(playerId);
         eventStore.eraseAggregates(aggregateIds);

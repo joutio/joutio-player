@@ -1,0 +1,23 @@
+package com.joutio.player.domain.identifier;
+
+import com.joutio.microservice.core.domain.exception.IdentifierProblems;
+import org.jmolecules.ddd.types.Identifier;
+import org.jspecify.annotations.NonNull;
+
+/** Identifiant du casier d'un joueur ({@code locker:<joueur>}), unique dans l'event store. Jamais nul ni vide ; sérialisé comme sa valeur, {@link #toString()} sert au routage d'Axon. */
+public record PlayerLockerIdentifier(String value) implements Identifier {
+
+    public PlayerLockerIdentifier {
+        IdentifierProblems.requireValue(value, PlayerLockerIdentifier.class);
+    }
+
+    public static PlayerLockerIdentifier of(PlayerIdentifier playerId) {
+        return new PlayerLockerIdentifier("locker:" + playerId.value());
+    }
+
+    @NonNull
+    @Override
+    public String toString() {
+        return value;
+    }
+}

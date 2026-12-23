@@ -1,8 +1,16 @@
 package com.joutio.player.infrastructure.out.persistence.adapter;
 
+import com.joutio.microservice.core.domain.model.search.FilterOperator;
+import com.joutio.microservice.core.domain.model.search.SortDirection;
+import com.joutio.microservice.core.infrastructure.adapter.AnnotationSearchableEntity;
+import com.joutio.microservice.core.infrastructure.adapter.JpaSearchAdapter;
+import com.joutio.microservice.core.infrastructure.in.api.request.FilterRequest;
+import com.joutio.microservice.core.infrastructure.in.api.request.SearchRequest;
+import com.joutio.microservice.core.infrastructure.in.api.request.SortRequest;
+import com.joutio.microservice.core.infrastructure.in.api.response.SearchResponse;
+import com.joutio.player.application.port.out.RelationRepositoryPort;
 import com.joutio.player.domain.identifier.PlayerIdentifier;
 import com.joutio.player.domain.identifier.TopicIdentifier;
-import com.joutio.player.domain.port.out.RelationRepositoryPort;
 import com.joutio.player.domain.query.PlayerBlock;
 import com.joutio.player.domain.query.PlayerFollow;
 import com.joutio.player.domain.query.PlayerTopicFollow;
@@ -15,14 +23,6 @@ import com.joutio.player.infrastructure.out.persistence.entity.PlayerTopicFollow
 import com.joutio.player.infrastructure.out.persistence.repository.PlayerBlockJpaRepository;
 import com.joutio.player.infrastructure.out.persistence.repository.PlayerFollowJpaRepository;
 import com.joutio.player.infrastructure.out.persistence.repository.PlayerTopicFollowJpaRepository;
-import com.joutio.microservice.core.domain.model.search.FilterOperator;
-import com.joutio.microservice.core.infrastructure.adapter.AnnotationSearchableEntity;
-import com.joutio.microservice.core.infrastructure.adapter.JpaSearchAdapter;
-import com.joutio.microservice.core.infrastructure.in.api.request.FilterRequest;
-import com.joutio.microservice.core.infrastructure.in.api.request.SearchRequest;
-import com.joutio.microservice.core.infrastructure.in.api.request.SortRequest;
-import com.joutio.microservice.core.infrastructure.in.api.response.SearchResponse;
-import com.joutio.microservice.core.domain.model.search.SortDirection;
 import org.jmolecules.architecture.hexagonal.SecondaryAdapter;
 import org.springframework.data.domain.Limit;
 import org.springframework.stereotype.Component;
@@ -36,14 +36,17 @@ import java.util.Optional;
 @SecondaryAdapter
 public class RelationRepositoryAdapter implements RelationRepositoryPort {
 
-    private static final FilterRequest ONLY_CURRENT = new FilterRequest("followed", FilterOperator.EQUALS, true, null,
-            null);
+    private static final FilterRequest ONLY_CURRENT_FOLLOWS =
+            new FilterRequest("followed", FilterOperator.EQUALS, true, null, null);
+    private static final FilterRequest ONLY_CURRENT_BLOCKS =
+            new FilterRequest("blocked", FilterOperator.EQUALS, true, null, null);
     private static final SortRequest MOST_RECENT_FIRST = new SortRequest("changedAt", SortDirection.DESC);
 
     private final PlayerFollowJpaRepository follows;
     private final PlayerBlockJpaRepository blocks;
     private final PlayerTopicFollowJpaRepository topicFollows;
     private final JpaSearchAdapter<PlayerFollowJpaEntity> followCatalog;
+    private final JpaSearchAdapter<PlayerBlockJpaEntity> blockCatalog;
 
     public RelationRepositoryAdapter(PlayerFollowJpaRepository follows,
                                      PlayerBlockJpaRepository blocks,
@@ -51,7 +54,10 @@ public class RelationRepositoryAdapter implements RelationRepositoryPort {
         this.follows = follows;
         this.blocks = blocks;
         this.topicFollows = topicFollows;
-        this.followCatalog = new JpaSearchAdapter<>(follows, new AnnotationSearchableEntity(PlayerFollowJpaEntity.class));
+        this.followCatalog = new JpaSearchAdapter<>(follows, new AnnotationSearchableEntity(PlayerFollowJpaEntity.class),
+                List.of(MOST_RECENT_FIRST));
+        this.blockCatalog = new JpaSearchAdapter<>(blocks, new AnnotationSearchableEntity(PlayerBlockJpaEntity.class),
+                List.of(MOST_RECENT_FIRST));
     }
 
     @Override
@@ -76,20 +82,23 @@ public class RelationRepositoryAdapter implements RelationRepositoryPort {
     @Override
     @Transactional(readOnly = true)
     public SearchResponse<PlayerFollow> searchFollows(SearchRequest request) {
+        return followCatalog.findAll(onlyCurrent(request, ONLY_CURRENT_FOLLOWS)).map(RelationRepositoryAdapter::toFollow);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public SearchResponse<PlayerBlock> searchBlocks(SearchRequest request) {
+        return blockCatalog.findAll(onlyCurrent(request, ONLY_CURRENT_BLOCKS)).map(RelationRepositoryAdapter::toBlock);
+    }
+
+    /** La recherche demandée, restreinte aux relations en cours (les lignes terminées restent pour leur version). */
+    private static SearchRequest onlyCurrent(SearchRequest request, FilterRequest current) {
         List<FilterRequest> filters = new ArrayList<>();
         if (request.filters() != null) {
             filters.addAll(request.filters());
         }
-        filters.add(ONLY_CURRENT);
-        List<SortRequest> sorts = new ArrayList<>();
-        if (request.sorts() != null) {
-            sorts.addAll(request.sorts());
-        }
-        if (sorts.isEmpty()) {
-            sorts.add(MOST_RECENT_FIRST);
-        }
-        SearchRequest current = new SearchRequest(filters, sorts, request.page());
-        return followCatalog.findAll(current).map(RelationRepositoryAdapter::toFollow);
+        filters.add(current);
+        return new SearchRequest(request.query(), filters, request.sorts(), request.page());
     }
 
     @Override
@@ -153,22 +162,6 @@ public class RelationRepositoryAdapter implements RelationRepositoryPort {
     public Optional<PlayerBlock> findBlock(PlayerIdentifier blockerId, PlayerIdentifier blockedId) {
         PlayerBlockKey key = new PlayerBlockKey(blockerId.value(), blockedId.value());
         return blocks.findById(key).map(RelationRepositoryAdapter::toBlock);
-    }
-
-    @Override
-    @Transactional(readOnly = true)
-    public List<PlayerBlock> blockedBy(PlayerIdentifier blockerId) {
-        return blocks.findByBlockerIdAndBlockedTrueOrderByChangedAtDesc(blockerId.value()).stream()
-                .map(RelationRepositoryAdapter::toBlock)
-                .toList();
-    }
-
-    @Override
-    @Transactional(readOnly = true)
-    public List<PlayerBlock> blocking(PlayerIdentifier blockedId) {
-        return blocks.findByBlockedIdAndBlockedTrue(blockedId.value()).stream()
-                .map(RelationRepositoryAdapter::toBlock)
-                .toList();
     }
 
     @Override

@@ -28,4 +28,15 @@ public interface PlayerProfileProblems {
                     Map.of("pseudonym", pseudonym.value()));
         }
     }
+
+    /** Aucun profil pour ce joueur : inconnu, compte supprimé, ou inscription pas encore recopiée. */
+    class ProfileNotFoundProblem extends PlayerProblem {
+        public ProfileNotFoundProblem(PlayerIdentifier playerId) {
+            super(playerId.value(), "urn:joutio:profile:notFound",
+                    ProblemCategory.BUSINESS_RESOURCE_MISSING,
+                    "Profile not found",
+                    "No profile exists for this player",
+                    Map.of());
+        }
+    }
 }

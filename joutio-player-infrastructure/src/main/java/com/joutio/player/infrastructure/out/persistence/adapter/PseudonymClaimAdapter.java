@@ -1,8 +1,8 @@
 package com.joutio.player.infrastructure.out.persistence.adapter;
 
+import com.joutio.player.application.port.out.PseudonymClaimPort;
 import com.joutio.player.domain.identifier.PlayerIdentifier;
 import com.joutio.player.domain.model.Pseudonym;
-import com.joutio.player.domain.port.out.PseudonymClaimPort;
 import com.joutio.player.infrastructure.out.persistence.entity.PseudonymClaimJpaEntity;
 import com.joutio.player.infrastructure.out.persistence.repository.PseudonymClaimJpaRepository;
 import org.jmolecules.architecture.hexagonal.SecondaryAdapter;

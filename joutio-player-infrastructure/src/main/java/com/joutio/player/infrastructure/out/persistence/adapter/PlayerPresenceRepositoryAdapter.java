@@ -1,9 +1,9 @@
 package com.joutio.player.infrastructure.out.persistence.adapter;
 
+import com.joutio.player.application.port.out.PlayerPresenceRepositoryPort;
 import com.joutio.player.domain.identifier.GameIdentifier;
 import com.joutio.player.domain.identifier.PlayerIdentifier;
 import com.joutio.player.domain.model.PlayerPresenceStatus;
-import com.joutio.player.domain.port.out.PlayerPresenceRepositoryPort;
 import com.joutio.player.domain.query.PlayerPresence;
 import com.joutio.player.infrastructure.out.persistence.entity.PlayerPresenceJpaEntity;
 import com.joutio.player.infrastructure.out.persistence.repository.PlayerPresenceJpaRepository;
@@ -42,11 +42,24 @@ public class PlayerPresenceRepositoryAdapter implements PlayerPresenceRepository
     @Override
     @Transactional(readOnly = true)
     public Optional<PlayerPresence> find(PlayerIdentifier playerId) {
-        return presences.findById(playerId.value()).map(entity -> new PlayerPresence(
-                playerId,
+        return presences.findById(playerId.value()).map(PlayerPresenceRepositoryAdapter::toPresence);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<PlayerPresence> findAll(List<PlayerIdentifier> playerIds) {
+        List<String> ids = playerIds.stream().map(PlayerIdentifier::value).toList();
+        return presences.findAllById(ids).stream()
+                .map(PlayerPresenceRepositoryAdapter::toPresence)
+                .toList();
+    }
+
+    private static PlayerPresence toPresence(PlayerPresenceJpaEntity entity) {
+        return new PlayerPresence(
+                new PlayerIdentifier(entity.getPlayerId()),
                 PlayerPresenceStatus.valueOf(entity.getStatus()),
                 entity.getLastSeenAt(),
-                entity.getVersion()));
+                entity.getVersion());
     }
 
     @Override

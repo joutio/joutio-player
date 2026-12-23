@@ -7,7 +7,6 @@ import jakarta.persistence.Table;
 import lombok.Getter;
 import lombok.Setter;
 
-import java.time.Instant;
 
 /** Read model des réglages privés ({@code PlayerSettings}). */
 @Getter
@@ -24,15 +23,8 @@ public class PlayerSettingsJpaEntity {
     @Column(name = "language", length = 5, nullable = false)
     private String language;
 
-    /** Codes {@code TopicCategory} séparés par des virgules, dans l'ordre ; vide : aucun. */
-    @Column(name = "interests", nullable = false)
-    private String interests;
-
     @Column(name = "auto_train_on_timeout", nullable = false)
     private boolean autoTrainOnTimeout;
-
-    @Column(name = "onboarding_completed_at")
-    private Instant onboardingCompletedAt;
 
     @Column(name = "version", nullable = false)
     private long version;

@@ -12,6 +12,17 @@ public interface ProfileQuery {
     }
 
     /**
+     * Les profils publics de ces joueurs ({@code List<PlayerProfile>}), dans un ordre quelconque ; un joueur sans profil
+     * est absent. Lue une fois, par lot, par les écrans du BFF.
+     */
+    record GetProfilesByIdsQuery(List<PlayerIdentifier> playerIds) implements ProfileQuery {
+
+        public GetProfilesByIdsQuery {
+            playerIds = List.copyOf(playerIds);
+        }
+    }
+
+    /**
      * Les réglages privés ({@link PlayerSettings}, valeurs par défaut à la version -1 avant tout réglage), puis sa valeur à chaque changement.
      */
     record GetProfileSettingsQuery(PlayerIdentifier playerId) implements ProfileQuery {

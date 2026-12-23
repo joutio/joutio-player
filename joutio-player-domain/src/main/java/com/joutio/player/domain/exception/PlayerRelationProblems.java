@@ -19,4 +19,12 @@ public interface PlayerRelationProblems {
                     "Cannot block yourself", "A player cannot block themselves", null);
         }
     }
+
+    /** Refus générique d'une action envers un joueur en relation de blocage : il ne dit pas qui a bloqué qui. */
+    class PlayerUnavailableProblem extends PlayerProblem {
+        public PlayerUnavailableProblem(PlayerIdentifier playerId) {
+            super(playerId.value(), "urn:joutio:player:unavailable", ProblemCategory.PERMISSION,
+                    "Player unavailable", "This action is not available with this player", null);
+        }
+    }
 }

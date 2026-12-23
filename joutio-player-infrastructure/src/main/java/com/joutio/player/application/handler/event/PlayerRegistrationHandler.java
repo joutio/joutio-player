@@ -1,9 +1,9 @@
 package com.joutio.player.application.handler.event;
 
+import com.joutio.identity.domain.event.UserEvent;
 import com.joutio.player.domain.command.PlayerProfileCommand.CreatePlayerProfileCommand;
 import com.joutio.player.domain.identifier.PlayerIdentifier;
 import com.joutio.player.domain.model.Pseudonym;
-import com.joutio.identity.domain.event.UserEvent;
 import org.axonframework.commandhandling.gateway.CommandGateway;
 import org.axonframework.config.ProcessingGroup;
 import org.axonframework.eventhandling.EventHandler;
@@ -27,6 +27,6 @@ public class PlayerRegistrationHandler {
     public void on(UserEvent.UserRegisteredEvent event) {
         PlayerIdentifier playerId = new PlayerIdentifier(event.userId().value());
         Pseudonym proposed = Pseudonym.proposedFor(playerId, 0);
-        commandGateway.send(CreatePlayerProfileCommand.of(playerId, proposed, event.createdAt()));
+        commandGateway.send(CreatePlayerProfileCommand.of(playerId, proposed));
     }
 }

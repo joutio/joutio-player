@@ -1,7 +1,7 @@
 package com.joutio.player.application.projection;
 
+import com.joutio.player.application.port.out.ProfileRepositoryPort;
 import com.joutio.player.domain.event.PlayerSettingsEvent;
-import com.joutio.player.domain.port.out.ProfileRepositoryPort;
 import com.joutio.player.domain.query.PlayerSettings;
 import com.joutio.player.domain.query.ProfileQuery.GetProfileSettingsQuery;
 import org.axonframework.config.ProcessingGroup;

@@ -6,7 +6,8 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 
-import java.util.List;
+import java.util.HashMap;
+import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -54,9 +55,18 @@ class PlayerValuesTest {
     }
 
     @Test
-    void avatarOptions_areBounded() {
-        assertThrows(PlayerValueProblems.AvatarOptionsEmptyProblem.class, () -> new AvatarOptions(""));
-        assertThrows(PlayerValueProblems.AvatarOptionsTooLongProblem.class, () -> new AvatarOptions("x".repeat(2001)));
+    void avatarTraits_checkTheirShapeOnly() {
+        assertEquals(Map.of("hair", "full", "hairColor", "#e6a57e"),
+                new AvatarTraits(Map.of("hair", "full", "hairColor", "#e6a57e")).values());
+        assertThrows(PlayerValueProblems.AvatarTraitsInvalidProblem.class,
+                () -> new AvatarTraits(Map.of("Hair", "full")));
+        assertThrows(PlayerValueProblems.AvatarTraitsInvalidProblem.class,
+                () -> new AvatarTraits(Map.of("hair", "<svg>")));
+        Map<String, String> tooMany = new HashMap<>();
+        for (int index = 0; index <= AvatarTraits.MAX_TRAITS; index++) {
+            tooMany.put("trait" + index, "none");
+        }
+        assertThrows(PlayerValueProblems.AvatarTraitsInvalidProblem.class, () -> new AvatarTraits(tooMany));
     }
 
     @Test
@@ -76,20 +86,5 @@ class PlayerValuesTest {
     void titleTier_isAnUpperCaseCode() {
         assertEquals("PLATINE", new TitleTier("PLATINE").value());
         assertThrows(PlayerValueProblems.EquippedTitleInvalidProblem.class, () -> new TitleTier("gold"));
-    }
-
-    @Test
-    void interests_areCanonical_unique_andThreeAtMost() {
-        assertEquals("HISTORY", new InterestCode(" history ").value());
-        assertThrows(PlayerValueProblems.InvalidInterestsProblem.class, () -> new InterestCode("SCIENCE-1"));
-        assertThrows(PlayerValueProblems.InvalidInterestsProblem.class, () -> new PlayerInterests(List.of(
-                new InterestCode("SCIENCE"),
-                new InterestCode("science"))));
-        assertThrows(PlayerValueProblems.InvalidInterestsProblem.class, () -> new PlayerInterests(List.of(
-                new InterestCode("A"),
-                new InterestCode("B"),
-                new InterestCode("C"),
-                new InterestCode("D"))));
-        assertTrue(PlayerInterests.none().codes().isEmpty());
     }
 }

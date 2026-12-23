@@ -6,6 +6,10 @@ import jakarta.persistence.Id;
 import jakarta.persistence.Table;
 import lombok.Getter;
 import lombok.Setter;
+import org.hibernate.annotations.JdbcTypeCode;
+import org.hibernate.type.SqlTypes;
+
+import java.util.Map;
 
 /** Read model du profil public ({@code PlayerProfile}). */
 @Getter
@@ -21,8 +25,12 @@ public class PlayerProfileJpaEntity {
     @Column(name = "pseudonym", length = 100, nullable = false)
     private String pseudonym;
 
-    @Column(name = "avatar_options", length = 2000)
-    private String avatarOptions;
+    @Column(name = "avatar_style", length = 32)
+    private String avatarStyle;
+
+    @JdbcTypeCode(SqlTypes.JSON)
+    @Column(name = "avatar_traits", columnDefinition = "jsonb")
+    private Map<String, String> avatarTraits;
 
     @Column(name = "bio", length = 300)
     private String bio;
@@ -38,6 +46,12 @@ public class PlayerProfileJpaEntity {
 
     @Column(name = "equipped_title_tier", length = 32)
     private String equippedTitleTier;
+
+    @Column(name = "premium", nullable = false)
+    private boolean premium;
+
+    @Column(name = "suspended", nullable = false)
+    private boolean suspended;
 
     @Column(name = "version", nullable = false)
     private long version;

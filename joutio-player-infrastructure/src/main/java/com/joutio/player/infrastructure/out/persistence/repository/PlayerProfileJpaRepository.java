@@ -11,4 +11,6 @@ public interface PlayerProfileJpaRepository extends JpaRepository<PlayerProfileJ
     List<PlayerProfileJpaEntity> findByPseudonymContainingIgnoreCaseOrderByPseudonymAsc(String nameQuery, Limit limit);
 
     long countByBannerUrl(String bannerUrl);
+
+    List<PlayerProfileJpaEntity> findAllByPlayerIdIn(List<String> playerIds);
 }

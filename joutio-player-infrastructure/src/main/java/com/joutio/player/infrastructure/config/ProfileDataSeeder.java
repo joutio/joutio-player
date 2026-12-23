@@ -11,8 +11,6 @@ import org.slf4j.LoggerFactory;
 import org.springframework.boot.CommandLineRunner;
 import org.springframework.stereotype.Component;
 
-import java.time.Instant;
-
 /**
  * Garantit le profil du compte système (bot), créé par identity au démarrage : si player n'écoutait pas encore,
  * l'inscription lui a échappé. La création est idempotente.
@@ -39,7 +37,7 @@ public class ProfileDataSeeder implements CommandLineRunner {
             return;
         }
         PlayerIdentifier system = new PlayerIdentifier(JoutioConstants.SYSTEM_USER_ID);
-        commandGateway.send(CreatePlayerProfileCommand.of(system, SYSTEM_PSEUDONYM, Instant.now()))
+        commandGateway.send(CreatePlayerProfileCommand.of(system, SYSTEM_PSEUDONYM))
                 .whenComplete((_, error) -> {
                     if (error != null) {
                         logger.error("System profile not seeded", error);

@@ -1,10 +1,8 @@
 package com.joutio.player.domain.event;
 
 import com.joutio.player.domain.identifier.PlayerIdentifier;
-import com.joutio.player.domain.model.AvatarOptions;
 import com.joutio.player.domain.model.BannerUrl;
 import com.joutio.player.domain.model.CountryCode;
-import com.joutio.player.domain.model.EquippedTitle;
 import com.joutio.player.domain.model.PlayerBio;
 import com.joutio.player.domain.model.Pseudonym;
 import org.jmolecules.event.types.DomainEvent;
@@ -27,11 +25,6 @@ public sealed interface PlayerProfileEvent extends DomainEvent {
                                        Instant updatedAt) implements PlayerProfileEvent {
     }
 
-    /** {@code avatarOptions} nul : avatar par défaut. */
-    record PlayerAvatarUpdatedEvent(PlayerIdentifier playerId, @Nullable AvatarOptions avatarOptions, Instant updatedAt)
-            implements PlayerProfileEvent {
-    }
-
     record PlayerBioUpdatedEvent(PlayerIdentifier playerId, @Nullable PlayerBio bio, Instant updatedAt)
             implements PlayerProfileEvent {
     }
@@ -43,10 +36,5 @@ public sealed interface PlayerProfileEvent extends DomainEvent {
 
     record PlayerBannerUpdatedEvent(PlayerIdentifier playerId, @Nullable BannerUrl bannerUrl, Instant updatedAt)
             implements PlayerProfileEvent {
-    }
-
-    /** Titre porté, nul : aucun. */
-    record PlayerEquippedTitleUpdatedEvent(PlayerIdentifier playerId, @Nullable EquippedTitle equippedTitle,
-                                           Instant updatedAt) implements PlayerProfileEvent {
     }
 }

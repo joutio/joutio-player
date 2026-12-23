@@ -22,24 +22,13 @@ public final class PlayerValueProblems {
         }
     }
 
-    public static class AvatarOptionsEmptyProblem extends BaseProblem {
-        public AvatarOptionsEmptyProblem() {
+    public static class AvatarTraitsInvalidProblem extends BaseProblem {
+        public AvatarTraitsInvalidProblem(String detail) {
             super(
-                    "urn:joutio:profile:avatarOptionsEmpty",
+                    "urn:joutio:profile:avatarTraitsInvalid",
                     ProblemCategory.VALIDATION,
-                    "Avatar options cannot be empty",
-                    "Empty avatar options restore the default avatar, they are not kept",
-                    Map.of());
-        }
-    }
-
-    public static class AvatarOptionsTooLongProblem extends BaseProblem {
-        public AvatarOptionsTooLongProblem(int maxLength) {
-            super(
-                    "urn:joutio:profile:avatarOptionsTooLong",
-                    ProblemCategory.VALIDATION,
-                    "Avatar options too long",
-                    "The avatar options must not exceed " + maxLength + " characters",
+                    "Invalid avatar traits",
+                    detail,
                     Map.of());
         }
     }
@@ -107,17 +96,6 @@ public final class PlayerValueProblems {
                     "Invalid title",
                     "The equipped title tier must be an uppercase tier code",
                     Map.of("tier", String.valueOf(tier)));
-        }
-    }
-
-    public static class InvalidInterestsProblem extends BaseProblem {
-        public InvalidInterestsProblem(String detail) {
-            super(
-                    "urn:joutio:profile:invalidInterests",
-                    ProblemCategory.VALIDATION,
-                    "Invalid interests",
-                    detail,
-                    Map.of());
         }
     }
 }

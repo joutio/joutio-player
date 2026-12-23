@@ -6,7 +6,6 @@ import com.joutio.player.domain.identifier.TopicIdentifier;
 import org.axonframework.modelling.command.TargetAggregateIdentifier;
 import org.jmolecules.architecture.cqrs.Command;
 
-import java.time.Instant;
 
 /** Suivre un sujet ou ne plus le suivre ; le BFF pose le joueur authentifié en {@code playerId}. */
 public sealed interface PlayerTopicFollowCommand {
@@ -14,34 +13,28 @@ public sealed interface PlayerTopicFollowCommand {
     @Command
     record FollowTopicCommand(@TargetAggregateIdentifier PlayerTopicFollowIdentifier topicFollowId,
                               PlayerIdentifier playerId,
-                              TopicIdentifier topicId,
-                              Instant followedAt) implements PlayerTopicFollowCommand {
+                              TopicIdentifier topicId) implements PlayerTopicFollowCommand {
 
         public static FollowTopicCommand of(PlayerIdentifier playerId,
-                                            TopicIdentifier topicId,
-                                            Instant followedAt) {
+                                            TopicIdentifier topicId) {
             return new FollowTopicCommand(
                     PlayerTopicFollowIdentifier.between(playerId, topicId),
                     playerId,
-                    topicId,
-                    followedAt);
+                    topicId);
         }
     }
 
     @Command
     record UnfollowTopicCommand(@TargetAggregateIdentifier PlayerTopicFollowIdentifier topicFollowId,
                                 PlayerIdentifier playerId,
-                                TopicIdentifier topicId,
-                                Instant unfollowedAt) implements PlayerTopicFollowCommand {
+                                TopicIdentifier topicId) implements PlayerTopicFollowCommand {
 
         public static UnfollowTopicCommand of(PlayerIdentifier playerId,
-                                              TopicIdentifier topicId,
-                                              Instant unfollowedAt) {
+                                              TopicIdentifier topicId) {
             return new UnfollowTopicCommand(
                     PlayerTopicFollowIdentifier.between(playerId, topicId),
                     playerId,
-                    topicId,
-                    unfollowedAt);
+                    topicId);
         }
     }
 }
